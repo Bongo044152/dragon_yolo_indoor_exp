@@ -1,0 +1,1683 @@
+#!/usr/bin/env python3
+"""dragon — Dragon Cloud（雲端硬碟）命令列工具。單一檔案、只用 Python 標準函式庫（3.8+），透過 HTTPS 遠端操作。
+
+給人用：`dragon --help`。給 AI／腳本用：加 `--json`（或設 DRAGON_JSON=1），並先讀 `dragon guide`。
+設計原則：從不互動（不會停下來問問題）、輸出可解析、錯誤帶 code 與 hint、退出碼固定、危險操作要明確旗標。
+"""
+import argparse
+import datetime
+import getpass
+import http.client
+import json
+import os
+import shutil
+import socket
+import ssl
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+
+VERSION = "1.2.0"
+DEFAULT_URL = "https://dragon.bongo.men"
+MAX_JOBS = 4                    # put --jobs 的上限：伺服器對同一個人的「同時大檔上傳」上限是 5 個，網頁自己用 2 個，留一格空間
+WRITE_MAX = 1024 * 1024         # write 只用來寫小的文字檔（設定、筆記、清單）；大檔案或二進位用 put
+RETRY_LOGIN_AFTER = 300          # 自動登入失敗後，這麼多秒內不再自動重試（避免連續猜錯密碼把 IP 鎖住）
+
+# 退出碼（固定，給腳本與 AI 判斷）
+EXIT = {"ok": 0, "error": 1, "usage": 2, "auth": 3, "notfound": 4, "conflict": 5, "server": 6, "quota": 7, "refused": 8}
+
+
+class CliError(Exception):
+    def __init__(self, kind, message, hint=None, code=None, status=None, **extra):
+        super().__init__(message)
+        self.kind, self.message, self.hint, self.code, self.status, self.extra = kind, message, hint, code or kind, status, extra
+
+    @property
+    def exit_code(self):
+        return EXIT.get(self.kind, 1)
+
+
+CONFLICT_HINT = {                # 同名衝突（409）的提示：依指令給「這個指令真的有的」選項
+    "write": "同名檔案已存在：加 --replace 覆蓋，或 --auto-rename 自動改名",
+    "put": "同名項目已存在：加 --auto-rename 自動改名，或 --replace 覆蓋（資料夾預設的 zip 模式是整批拒絕、不能搭配這兩個，要用就加 --no-zip）",
+    "mv": "目的已有同名項目：加 --auto-rename 自動改名",
+    "cp": "目的已有同名項目：加 --auto-rename 自動改名，或 --replace 換成來源",
+    "rename": "同一個資料夾已有這個名字，請換一個名字",
+    "mkdir": "已存在同名項目（若是資料夾，加 -p 就不算錯）",
+}
+
+
+class Ctx:                       # 全域設定
+    json = False
+    cmd = ""
+    quiet = False
+    server = DEFAULT_URL
+    user = None
+    timeout = 60.0
+
+
+# ───────────────────────── 小工具 ─────────────────────────
+def human_size(n):
+    n = float(n)
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or u == "TB":
+            return f"{int(n)} {u}" if u == "B" else f"{n:.1f} {u}"
+        n /= 1024
+
+
+def fmt_time(ts):
+    return datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
+
+
+def rpath(p, allow_root=True, strict=True):
+    """正規化雲端路徑：回傳不含開頭斜線的字串（根目錄是 ""）。strict（預設）要求一定要從根目錄寫起（開頭要有 /）：雲端沒有「目前所在資料夾」，
+    沒有開頭 / 的寫法（tool、./tool）看起來像相對路徑，卻會悄悄被當成 /tool，對 rm、mv 這類破壞性指令很容易誤會，所以一律拒絕並給出修正。
+    不接受 ..；多餘的斜線與 . 片段（/a//b/./c）會靜默整理。伺服器回傳的路徑（沒有開頭 /）用 strict=False 整理。"""
+    raw = str(p).replace("\\", "/")
+    parts = [x for x in raw.split("/") if x not in ("", ".")]
+    if ".." in parts:
+        raise CliError("usage", f"路徑不能含 ..：{p}", hint="雲端路徑一律從根目錄寫起，例如 /bongo/data")
+    if strict and not raw.startswith("/"):
+        rel = "/".join(parts)
+        raise CliError("usage", f"雲端路徑要從根目錄寫起（開頭要有 /）：收到「{p}」", code="path_not_absolute",
+                       hint=f"請寫成 {'/' + rel}（雲端沒有「目前所在資料夾」，所以 ./ 與 .. 都不能用）", do_you_mean="/" + rel)
+    if not parts and not allow_root:
+        raise CliError("usage", "這個指令需要一個具體的路徑，不能是根目錄")
+    return "/".join(parts)
+
+
+def show(path):
+    return "/" + path
+
+
+def emit(data, human=None):
+    """成功輸出：--json 時是一行 JSON（{"ok":true,...}），否則印給人看的文字。"""
+    if Ctx.json:
+        print(json.dumps({"ok": True, **data}, ensure_ascii=False))
+    elif human is not None and not Ctx.quiet:
+        text = human() if callable(human) else human
+        if text:
+            print(text)
+
+
+def say(msg):
+    if not Ctx.json and not Ctx.quiet:
+        print(msg)
+
+
+class Progress:
+    """--progress：把進度寫到 stderr（不影響 stdout 的 JSON）。終端機上同一行更新；非終端機（AI／腳本）每 5 秒一行；結束時一定印一行總結。
+    計時從「收到／送出第一筆資料」才開始，不包含 DNS、TLS 握手、等伺服器回應，所以速率反映真正的傳輸速度。"""
+    def __init__(self, label, total, start=0):
+        self.label, self.total, self.n0, self.n = label, total, start, start
+        self.t0 = self.last = None
+        self.tty = sys.stderr.isatty()
+
+    def _line(self, final=False):
+        sp = ""
+        if self.t0 is not None:
+            el = time.time() - self.t0
+            if el >= 1.0 or final:
+                sp = f" {human_size((self.n - self.n0) / max(el, 1e-6))}/s"
+        pct = f"（{self.n * 100 // self.total}%）" if self.total else ""
+        return f"{self.label}：{human_size(self.n)} / {human_size(self.total)}{pct}{sp}"
+
+    def update(self, delta):
+        if delta and self.t0 is None:
+            self.t0 = self.last = time.time()
+        self.n += delta
+        now = time.time()
+        if self.last is not None and now - self.last >= (1 if self.tty else 5):
+            self.last = now
+            print(("\r" if self.tty else "") + self._line(), end="" if self.tty else "\n", file=sys.stderr, flush=True)
+
+    def reset(self):
+        self.n = self.n0
+        self.t0 = self.last = None
+
+    def finish(self):
+        el = (time.time() - self.t0) if self.t0 is not None else 0
+        print(("\r" if self.tty else "") + self._line(final=True) + f"，傳輸 {el:.1f} 秒", file=sys.stderr, flush=True)
+
+
+class ProgressFile:
+    """包住上傳用的檔案物件：http.client 每讀一塊就回報一次進度。要有 seek，因為登入過期重試時會 seek(0)。"""
+    def __init__(self, f, prog):
+        self.f, self.p = f, prog
+
+    def read(self, n=-1):
+        b = self.f.read(n)
+        self.p.update(len(b))
+        return b
+
+    def seek(self, *a):
+        r = self.f.seek(*a)
+        self.p.reset()
+        return r
+
+
+# ───────────────────────── 登入狀態 ─────────────────────────
+def cfg_dir():
+    return os.environ.get("DRAGON_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".config", "dragon-cli")
+
+
+def load_sessions():
+    try:
+        with open(os.path.join(cfg_dir(), "session.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_sessions(d):
+    os.makedirs(cfg_dir(), mode=0o700, exist_ok=True)
+    path = os.path.join(cfg_dir(), "session.json")
+    fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    os.replace(path + ".tmp", path)
+
+
+# ───────────────────────── 連線（IPv4 優先） ─────────────────────────
+_ADDR_CACHE = {}
+
+
+def _connect_socket(host, port, timeout):
+    """建立 TCP 連線。Python 預設的解析（AF_UNSPEC）會同時查 A 與 AAAA 並「等兩個都回來」；有些網路（例如 Tailscale MagicDNS）的 AAAA 查詢要
+    等數秒才失敗，於是每個請求都白等數秒。這裡先只查 IPv4（A）；沒有 A 記錄（純 IPv6 主機、IPv6 位址）或 IPv4 都連不上，才退回 IPv6。
+    解析結果在同一個行程內快取，所以一次指令只解析一次。"""
+    key = (host, port)
+    infos = _ADDR_CACHE.get(key)
+    if infos is None:
+        try:
+            infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+        except socket.gaierror:
+            infos = []
+        if not infos:
+            infos = socket.getaddrinfo(host, port, socket.AF_UNSPEC, socket.SOCK_STREAM)      # 沒有 A 記錄：照原本的方式解析（可能是純 IPv6 或位址本身就是 IPv6）
+        _ADDR_CACHE[key] = infos
+
+    def attempt(cands):
+        err = None
+        for fam, typ, proto, _, sa in cands:
+            s = socket.socket(fam, typ, proto)
+            try:
+                s.settimeout(min(timeout, 15) if fam == socket.AF_INET else timeout)      # IPv4 連不上就不要卡太久，才輪得到 IPv6
+                s.connect(sa)
+                s.settimeout(timeout)
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                return s, None
+            except OSError as e:
+                s.close()
+                err = e
+        return None, err
+    s, err = attempt(infos)
+    if s is None and all(i[0] == socket.AF_INET for i in infos):                           # IPv4 全部失敗：最後再試一次 IPv6
+        try:
+            s, err2 = attempt(socket.getaddrinfo(host, port, socket.AF_INET6, socket.SOCK_STREAM))
+        except socket.gaierror:
+            s, err2 = None, None
+        err = err2 or err
+    if s is None:
+        _ADDR_CACHE.pop(key, None)
+        raise err or OSError(f"連不上 {host}:{port}")
+    return s
+
+
+class _HTTPConn(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = _connect_socket(self.host, self.port, self.timeout)
+
+
+class _HTTPSConn(http.client.HTTPSConnection):
+    def connect(self):
+        sock = _connect_socket(self.host, self.port, self.timeout)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+# ───────────────────────── HTTP 用戶端 ─────────────────────────
+class Api:
+    def __init__(self):
+        u = urllib.parse.urlparse(Ctx.server if "://" in Ctx.server else "https://" + Ctx.server)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            raise CliError("usage", f"伺服器網址不正確：{Ctx.server}", hint="例如 https://dragon.bongo.men")
+        self.scheme, self.host, self.port, self.base = u.scheme, u.hostname, u.port, u.path.rstrip("/")
+        self.key = f"{u.scheme}://{u.netloc}{self.base}"
+        self.sess = load_sessions().get(self.key, {})
+        self._plock = threading.Lock()
+
+    # --- 狀態 ---
+    def _persist(self):
+        with self._plock:
+            d = load_sessions()
+            d[self.key] = self.sess
+            save_sessions(d)
+
+    def _take_cookie(self, resp):
+        for v in resp.headers.get_all("Set-Cookie") or []:
+            if v.startswith("dc="):
+                val = "" if "Max-Age=0" in v else v.split(";")[0][3:]
+                if val != self.sess.get("cookie", ""):
+                    self.sess["cookie"] = val
+                    self._persist()
+
+    # --- 底層 ---
+    def _send(self, method, path, params=None, body=None, headers=None):
+        qs = ("?" + urllib.parse.urlencode(params)) if params else ""
+        cls = _HTTPSConn if self.scheme == "https" else _HTTPConn
+        conn = cls(self.host, self.port, timeout=Ctx.timeout)
+        h = {"X-DC": "1", "User-Agent": f"dragon-cli/{VERSION}", "Accept": "application/json", **(headers or {})}
+        if self.sess.get("cookie"):
+            h["Cookie"] = "dc=" + self.sess["cookie"]
+        try:
+            try:
+                conn.request(method, self.base + path + qs, body=body, headers=h)
+            except (BrokenPipeError, ConnectionResetError):
+                pass                                            # 伺服器在讀完內容前就回覆並關了連線（例如 409 同名已存在、429 上傳太多）：內容還沒送完會先碰到斷線，但它的回覆通常已經在等著了
+            resp = conn.getresponse()
+        except (OSError, http.client.HTTPException) as e:
+            conn.close()
+            raise CliError("server", f"連不上 {self.key}：{e}", code="network", hint="確認網路與伺服器網址（--server 或 DRAGON_URL）；稍後再試")
+        self._take_cookie(resp)
+        return conn, resp
+
+    def _raise(self, resp, raw):
+        st = resp.status
+        ctype = resp.headers.get("Content-Type", "")
+        try:
+            body = json.loads(raw) if "json" in ctype else {}
+        except ValueError:
+            body = {}
+        mhint = "網站維護中，除了管理者帳號（bongo）以外都暫停使用，稍後再試"
+        if st == 503 and "json" not in ctype:
+            raise CliError("server", "網站維護中或暫時無法使用", code="maintenance", status=st, hint=mhint)
+        msg = body.get("error") or f"伺服器回應 {st}"
+        code = body.get("code")
+        extra = {k: v for k, v in body.items() if k not in ("error", "code")}
+        hints = {
+            401: "先執行 `dragon login`，或設定 DRAGON_USER 與 DRAGON_PASSWORD 環境變數",
+            404: "用 `dragon ls` 或 `dragon search` 確認路徑",
+            409: CONFLICT_HINT.get(Ctx.cmd, "有同名項目：上傳可加 --auto-rename（自動改名）或 --replace（覆蓋）；搬移可加 --auto-rename"),
+            413: "單檔上限 2 GB", 507: "雲端空間不足（上限 40 GB）；用 `dragon info` 看用量",
+            429: "太頻繁、同時上傳的大檔太多（上限 5 個，網頁也算在內），或登入失敗太多次；降低 --jobs 或稍後再試",
+        }
+        if st == 503 and "維護" in str(msg):
+            raise CliError("server", msg, code="maintenance", status=st, hint=mhint)
+        kind = {400: "usage", 401: "auth", 403: "auth", 404: "notfound", 409: "conflict", 413: "quota", 507: "quota"}.get(st, "server" if st >= 500 or st == 429 else "error")
+        raise CliError(kind, msg, hint=hints.get(st), code=code or {"notfound": "not_found"}.get(kind, kind), status=st, **extra)
+
+    def request(self, method, path, params=None, json_body=None, body=None, headers=None, _retry=True):
+        h = dict(headers or {})
+        if json_body is not None:
+            body = json.dumps(json_body).encode()
+            h["Content-Type"] = "application/json"
+        conn, resp = self._send(method, path, params, body, h)
+        try:
+            raw = resp.read()
+        finally:
+            conn.close()
+        if resp.status == 401 and _retry and not path.startswith("/login/"):
+            self.autologin()
+            if hasattr(body, "seek"):
+                body.seek(0)
+            return self.request(method, path, params, None, body, headers, _retry=False)
+        if resp.status >= 400:
+            self._raise(resp, raw)
+        try:
+            return json.loads(raw) if raw else {}
+        except ValueError:
+            raise CliError("server", "伺服器回了看不懂的內容", code="bad_response")
+
+    def stream(self, path, params=None, headers=None, _retry=True):
+        """下載：回傳 (conn, resp)，呼叫端負責讀完與關閉。"""
+        conn, resp = self._send("GET", path, params, headers={"Accept": "*/*", **(headers or {})})
+        if resp.status == 401 and _retry:
+            conn.close()
+            self.autologin()
+            return self.stream(path, params, headers, _retry=False)
+        if resp.status >= 400:
+            raw = resp.read()
+            conn.close()
+            self._raise(resp, raw)
+        return conn, resp
+
+    # --- 登入 ---
+    def login(self, user, password):
+        try:
+            self.request("POST", "/login/api/login", json_body={"user": user, "password": password}, _retry=False)
+        except CliError as e:
+            if e.status == 401:
+                raise CliError("auth", e.message, code="bad_credentials", status=401,
+                               hint="帳號或密碼錯誤。連續錯 5 次會鎖住 IP 15 分鐘，請不要重試猜測", **e.extra)
+            raise
+        self.sess.update(user=user, cookie=self.sess.get("cookie", ""))
+        self.sess.pop("login_fail_at", None)
+        self._persist()
+
+    def autologin(self):
+        user = Ctx.user or os.environ.get("DRAGON_USER")
+        pw = os.environ.get("DRAGON_PASSWORD")
+        if not user or not pw:
+            raise CliError("auth", "尚未登入，或登入已過期（登入有效 1 天，有在用就會自動延期）", code="not_logged_in",
+                           hint="執行 `dragon login`；非互動環境請設定 DRAGON_USER 與 DRAGON_PASSWORD")
+        ago = time_now() - self.sess.get("login_fail_at", 0)
+        if ago < RETRY_LOGIN_AFTER:
+            raise CliError("auth", f"{int(ago)} 秒前自動登入失敗過，為了避免鎖住 IP，暫時不再自動重試", code="login_cooldown",
+                           hint="先確認 DRAGON_USER／DRAGON_PASSWORD 是否正確，再用 `dragon login` 登入一次")
+        try:
+            self.login(user, pw)
+        except CliError:
+            self.sess["login_fail_at"] = time_now()
+            self._persist()
+            raise
+
+
+def time_now():
+    import time
+    return time.time()
+
+
+# ───────────────────────── 指令 ─────────────────────────
+def list_dir(api, path):
+    return api.request("GET", "/drive/api/list", {"path": path})["items"]
+
+
+def find_item(api, path):
+    """回傳 {name,type,size,mtime,by}；根目錄回傳虛擬的 dir。找不到 → notfound。"""
+    if not path:
+        return {"name": "", "type": "dir", "size": 0, "mtime": 0, "by": ""}
+    parent, _, name = path.rpartition("/")
+    try:
+        items = list_dir(api, parent)
+    except CliError as e:
+        if e.kind == "notfound":
+            raise CliError("notfound", f"找不到：{show(path)}", code="not_found", hint="用 `dragon ls /` 往下找")
+        raise
+    for it in items:
+        if it["name"] == name:
+            return it
+    raise CliError("notfound", f"找不到：{show(path)}", code="not_found", hint=f"用 `dragon ls {show(parent) if parent else '/'}` 看看有什麼")
+
+
+def with_path(base, it):
+    return {**it, "path": show(f"{base}/{it['name']}" if base else it["name"])}
+
+
+def cmd_login(a, api):
+    user = Ctx.user or os.environ.get("DRAGON_USER") or a.user
+    if not user:
+        if sys.stdin.isatty():
+            user = input("帳號：").strip()
+        else:
+            raise CliError("usage", "需要帳號", hint="--user NAME 或環境變數 DRAGON_USER")
+    if a.password_stdin:
+        pw = sys.stdin.readline().rstrip("\n")
+    elif os.environ.get("DRAGON_PASSWORD"):
+        pw = os.environ["DRAGON_PASSWORD"]
+    elif sys.stdin.isatty():
+        pw = getpass.getpass("密碼：")
+    else:
+        raise CliError("usage", "非互動環境需要提供密碼", hint="設定 DRAGON_PASSWORD 環境變數，或用 --password-stdin 從標準輸入讀")
+    api.login(user, pw)
+    emit({"user": user, "server": api.key}, f"已登入 {api.key}（{user}）")
+
+
+def cmd_logout(a, api):
+    if api.sess.get("cookie"):
+        try:
+            api.request("POST", "/login/api/logout", json_body={}, _retry=False)
+        except CliError:
+            pass
+    d = load_sessions()
+    d.pop(api.key, None)
+    save_sessions(d)
+    emit({"server": api.key}, "已登出（本機的登入狀態已清除）")
+
+
+def cmd_whoami(a, api):
+    info = api.request("GET", "/drive/api/info")
+    emit({"user": info["user"], "server": api.key}, f"{info['user']} @ {api.key}")
+
+
+def cmd_info(a, api):
+    i = api.request("GET", "/drive/api/info")
+    snap = i.get("snap") or {}
+    data = {"user": i["user"], "used": i["used"], "quota": i["quota"], "files": i["files"], "max_file": i["max_file"],
+            "trash_days": i["trash_days"], "trash_count": i["trash_count"], "snapshot": snap}
+    emit(data, lambda: f"使用者 {i['user']}\n已用 {human_size(i['used'])} / {human_size(i['quota'])}（{i['files']} 個檔案）\n"
+                       f"單檔上限 {human_size(i['max_file'])}；垃圾桶 {i['trash_count']} 項（保留 {i['trash_days']} 天）")
+
+
+def cmd_ls(a, api):
+    path = rpath(a.path)
+    items = [with_path(path, it) for it in list_dir(api, path)]
+
+    def human():
+        if not a.long:
+            return "\n".join(it["name"] + ("/" if it["type"] == "dir" else "") for it in items)
+        rows = [("d" if it["type"] == "dir" else "-", "-" if it["type"] == "dir" else human_size(it["size"]), fmt_time(it["mtime"]), it["by"] or "-",
+                 it["name"] + ("/" if it["type"] == "dir" else "")) for it in items]
+        w = max([len(r[1]) for r in rows] + [1])
+        return "\n".join(f"{r[0]}  {r[1]:>{w}}  {r[2]}  {r[3]:<8} {r[4]}" for r in rows)
+    emit({"path": show(path), "count": len(items), "items": items}, human)
+
+
+def cmd_tree(a, api):
+    root = rpath(a.path)
+    cap = a.limit if a.limit > 0 else 100000                      # --limit 0＝不限（上限 10 萬項，避免失控）
+    out, todo, truncated, by_path = [], [(root, 1)], False, {}
+    root_counts = {}
+    while todo:
+        cur, depth = todo.pop(0)
+        listing = list_dir(api, cur)
+        counts = {"files": sum(1 for it in listing if it["type"] == "file"), "dirs": sum(1 for it in listing if it["type"] == "dir")}
+        if cur == root:
+            root_counts = counts
+        elif show(cur) in by_path:
+            by_path[show(cur)].update(counts)                      # 這個資料夾的直接內容數量（有展開才知道）
+        for it in listing:
+            if a.dirs_only and it["type"] != "dir":
+                continue
+            e = with_path(cur, it)
+            e["depth"] = depth
+            out.append(e)
+            by_path[e["path"]] = e
+            if len(out) >= cap:
+                truncated = True
+                break
+            if it["type"] == "dir" and depth < a.depth:
+                todo.append((f"{cur}/{it['name']}" if cur else it["name"], depth + 1))
+        if truncated:
+            break
+    out.sort(key=lambda e: (e["path"].lower()))
+    hint = "資料很多：用 --dirs-only 先看資料夾結構（每個資料夾會附直接檔案數 files／資料夾數 dirs）、指定子資料夾，或用 --limit 調高（0＝不限）" if truncated else None
+
+    def human():
+        lines = [f"{show(root) if root else '/'}  ({root_counts.get('files', 0)} 檔、{root_counts.get('dirs', 0)} 資料夾)"]
+        for e in out:
+            extra = f"  ({e['files']} 檔、{e['dirs']} 資料夾)" if e["type"] == "dir" and "files" in e else "" if e["type"] == "dir" else f"  ({human_size(e['size'])})"
+            lines.append("  " * e["depth"] + e["name"] + ("/" if e["type"] == "dir" else "") + extra)
+        if truncated:
+            lines.append(f"…（超過 {cap} 項，已截斷）{hint}")
+        return "\n".join(lines)
+    emit({"path": show(root), **{f"root_{k}": v for k, v in root_counts.items()}, "count": len(out), "truncated": truncated, **({"hint": hint} if hint else {}), "items": out}, human)
+
+
+def cmd_stat(a, api):
+    path = rpath(a.path)
+    it = with_path(path.rpartition("/")[0], find_item(api, path)) if path else {"name": "", "type": "dir", "path": "/"}
+    emit({"item": it}, lambda: f"{it['path']}  {it['type']}" + ("" if it["type"] == "dir" else f"  {human_size(it['size'])}  {fmt_time(it['mtime'])}  by {it['by'] or '-'}"))
+
+
+def _check_encoding(name):
+    import codecs
+    try:
+        return codecs.lookup(name).name
+    except LookupError:
+        raise CliError("usage", f"不認得的文字編碼：{name}", hint="例如 utf-8、big5、gbk、utf-16、latin-1")
+
+
+def _is_wide(enc):
+    return enc.startswith(("utf-16", "utf-32"))
+
+
+def _decode_text(data, enc, final):
+    """用 enc 解碼；回傳 (文字, 實際用掉的 bytes)。解不出來（二進位或編碼不對）回傳 (None, data)。
+    final=False（被截斷）時，尾巴不完整的字元不算錯，留給下一段。"""
+    import codecs
+    enc = _check_encoding(enc)
+    if not _is_wide(enc) and b"\x00" in data:
+        return None, data
+    dec = codecs.getincrementaldecoder(enc)(errors="strict")
+    try:
+        text = dec.decode(data, final=final)
+    except UnicodeDecodeError:
+        return None, data
+    left = dec.getstate()[0] if not final else b""
+    return text, data[:len(data) - len(left)]
+
+
+def cmd_read(a, api):
+    """和 write 對稱：讀一個文字檔。--json 時內容放在 content 欄位；預設最多讀 256 KiB，超過會標 truncated 並給 next_offset，可以接著讀。"""
+    path = rpath(a.path, False)
+    a.encoding = _check_encoding(a.encoding)
+    it = find_item(api, path)
+    if it["type"] != "file":
+        raise CliError("usage", f"{show(path)} 是資料夾，不能 read", hint="用 `dragon ls` 看內容，或 `dragon get` 打包下載")
+    size, off = it["size"], max(0, a.offset)
+    if a.max_bytes < 1:
+        raise CliError("usage", "--max-bytes 要大於 0")
+    if size == 0:
+        data = b""
+    else:
+        if off >= size:
+            raise CliError("usage", f"--offset {off} 超出檔案大小（{size} bytes）")
+        end = min(size, off + a.max_bytes) - 1
+        conn, resp = api.stream("/drive/api/file", {"path": path, "dl": "1"}, headers={"Range": f"bytes={off}-{end}"})
+        try:
+            data = resp.read()
+        finally:
+            conn.close()
+        if resp.status == 200:                                  # 伺服器沒理 Range，整份都來了：自己切
+            data = data[off:end + 1]
+    truncated = off + len(data) < size
+    text, data = _decode_text(data, a.encoding, final=not truncated)
+    if text is None:                                            # 範圍：read 只處理「能用文字編碼表達的文字」；圖片、壓縮檔、模型檔等二進位一律用 get 下載
+        raise CliError("usage", f"{show(path)} 不是 {a.encoding} 編碼的文字檔（可能是圖片或其他二進位檔，或是別的編碼）", code="binary_file",
+                       hint="文字檔但編碼不同：加 --encoding big5／utf-16／gbk…；二進位檔：用 `dragon get` 下載到本機再用適合的工具開")
+    nxt = off + len(data)
+    if Ctx.json:
+        emit({"path": show(path), "size": size, "offset": off, "bytes": len(data), "truncated": truncated,
+              **({"next_offset": nxt} if truncated else {}), "encoding": a.encoding, "content": text})
+    else:
+        sys.stdout.write(text)
+        if text and not text.endswith("\n"):
+            sys.stdout.write("\n")
+        if truncated:
+            print(f"…（只讀了 {len(data)} / {size} bytes；用 --offset {nxt} 繼續讀）", file=sys.stderr)
+
+
+def _partial_name(dest, it):
+    """續傳用的暫存檔：名字帶著遠端的大小與修改時間，遠端檔案被換過（內容不同）就不會誤用舊的殘檔。"""
+    d, base = os.path.split(os.path.abspath(dest))
+    return os.path.join(d, f".{base}.{it['size']}-{it['mtime']}.dragon-part")
+
+
+def _drop_part(tmp, is_dir):
+    """下載失敗時的暫存檔：資料夾 zip 一律刪；檔案有收到資料就保留（讓 --continue 接著下載），空的才刪。"""
+    try:
+        if is_dir or os.path.getsize(tmp) == 0:
+            os.unlink(tmp)
+    except OSError:
+        pass
+
+
+def _download(api, path, dest, force, progress=False, resume=False, it=None):
+    it = it or find_item(api, path)
+    name = os.path.basename(path) or "drive"
+    is_dir = it["type"] == "dir"
+    if resume and is_dir:
+        raise CliError("usage", f"{show(path)} 是資料夾（zip 是邊走訪邊串流產生的），不支援續傳", code="resume_unsupported", hint="只有單一檔案能用 --continue；資料夾請不加 --continue 重新下載")
+    if dest is None:
+        dest = name + (".zip" if is_dir else "")
+    elif os.path.isdir(dest):
+        dest = os.path.join(dest, name + (".zip" if is_dir else ""))
+    if os.path.exists(dest) and not force:
+        raise CliError("conflict", f"本機已經有 {dest}，沒有下載", code="exists", hint="加 --force 覆蓋，或用 -o 指定別的檔名")
+    d = os.path.dirname(os.path.abspath(dest))
+    os.makedirs(d, exist_ok=True)
+    have = 0
+    if not is_dir:                                              # 檔案：暫存檔名由目標與遠端檔案決定（和有沒有 --continue 無關）：
+        tmp = _partial_name(dest, it)                           # 不管這次有沒有加 --continue，被中斷（含被殺掉）後留下的殘檔，下次加 --continue 都找得到
+        have = os.path.getsize(tmp) if os.path.exists(tmp) else 0
+        if not resume or have > it["size"]:                     # 沒要求續傳：從頭來，不沿用舊殘檔
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            have = 0
+    else:                                                       # 資料夾 zip 是邊走訪邊串流，沒有固定大小，不能續傳：用隨機暫存檔，失敗就刪
+        fd, tmp = tempfile.mkstemp(prefix=".dragon-part-", dir=d)
+        os.close(fd)
+    prog = Progress(f"下載 {name}", it["size"], have) if progress and not is_dir else None
+    resumed_from = None
+    if have == it["size"] and resume and it["size"] > 0:        # 上次其實已經下載完了，只差改名
+        os.replace(tmp, dest)
+        return {"remote": show(path), "local": dest, "bytes": have, "type": "file", "resumed_from": have}
+    conn = None
+    try:
+        hdr = {"Range": f"bytes={have}-"} if have else None
+        conn, resp = api.stream("/drive/api/zip" if is_dir else "/drive/api/file", {"path": path} if is_dir else {"path": path, "dl": "1"}, hdr)
+        mode = "wb"
+        if have:
+            import re
+            m = re.match(r"bytes (\d+)-", resp.headers.get("Content-Range", ""))
+            if resp.status == 206 and m and int(m.group(1)) == have:
+                mode, resumed_from = "ab", have
+            else:                                               # 伺服器沒有照 Range 回：從頭來，不能把整份接在殘檔後面
+                have = 0
+                if prog:
+                    prog.n0 = prog.n = 0
+        n = have
+        with open(tmp, mode) as f:
+            while True:
+                b = resp.read(1 << 20)
+                if not b:
+                    break
+                f.write(b)
+                n += len(b)
+                if prog:
+                    prog.update(len(b))
+        if not is_dir and n != it["size"]:
+            raise CliError("server", f"下載中斷：只收到 {n} / {it['size']} bytes", code="download_interrupted",
+                           hint="已下載的部分有保留，同樣的指令加上 --continue 可以接著下載")      # 連線被對方提早關掉時，read 只會回「沒資料了」，不會丟例外
+        os.replace(tmp, dest)
+    except (OSError, http.client.HTTPException) as e:
+        _drop_part(tmp, is_dir)
+        raise CliError("server", f"下載中斷：{e}", code="download_interrupted",
+                       hint=("已下載的部分有保留，同樣的指令加上 --continue 可以接著下載" if not is_dir else "資料夾的 zip 不支援續傳，請重新下載"))
+    except BaseException:
+        _drop_part(tmp, is_dir)
+        raise
+    finally:
+        if conn:
+            conn.close()
+    if prog:
+        prog.finish()
+    r = {"remote": show(path), "local": dest, "bytes": n, "type": "dir" if is_dir else "file"}
+    if resumed_from is not None:
+        r["resumed_from"] = resumed_from
+    return r
+
+
+def _zip_root(output):
+    """get 的 -o 決定的「zip 暫存與解壓所在的資料夾」：沒給＝目前資料夾；是資料夾＝它；否則是這個檔名所在的資料夾。"""
+    if output is None:
+        return os.getcwd()
+    return os.path.abspath(output) if os.path.isdir(output) else os.path.dirname(os.path.abspath(output))
+
+
+def _unzip_result(r, force):
+    """get --unzip：把剛下載的資料夾 zip 解開，成功後刪掉 zip。拒絕不合法的路徑（../、絕對路徑）。
+    伺服器打的 zip 最上層是資料夾本身的名字，所以解在 zip 所在的資料夾；衝突檢查與回報的 local 都用「實際解壓出來的位置」
+    （zip 裡的最上層名稱），不是從 zip 檔名推算——zip 檔名可以被 -o 改成別的。"""
+    import zipfile
+    zp = r["local"]
+    root = os.path.realpath(os.path.dirname(os.path.abspath(zp)))
+    with zipfile.ZipFile(zp) as z:
+        infos = z.infolist()
+        tops = []
+        for zi in infos:
+            dst = os.path.realpath(os.path.join(root, zi.filename))
+            if dst != root and not dst.startswith(root + os.sep):
+                raise CliError("server", f"zip 裡有不合法的路徑：{zi.filename[:80]}", code="bad_zip_path")
+            top = zi.filename.split("/")[0]
+            if top and top not in tops:
+                tops.append(top)
+        clash = [t for t in tops if os.path.lexists(os.path.join(root, t))]
+        if clash and not force:
+            z.close()
+            os.unlink(zp)
+            raise CliError("conflict", f"本機已經有 {'、'.join(os.path.join(root, t) for t in clash)}，沒有解壓縮", code="exists", conflicts=[os.path.join(root, t) for t in clash],
+                           hint="加 --force 合併進去（同名檔案會被覆蓋），或用 -o 指定別的資料夾")
+        z.extractall(root)
+        n = sum(1 for zi in infos if not zi.is_dir())
+    os.unlink(zp)
+    paths = [os.path.join(root, t) for t in tops]
+    return {**r, "local": paths[0] if len(paths) == 1 else root, "local_paths": paths, "unzipped": True, "files": n}
+
+
+def cmd_get(a, api):
+    paths = [rpath(p, False) for p in a.paths]
+    if len(paths) > 1 and a.output and not os.path.isdir(a.output):
+        raise CliError("usage", "下載多個項目時，-o 必須是已存在的資料夾")
+    items = [find_item(api, p) for p in paths]                  # 先全部確認存在；要續傳卻有資料夾，在開始下載前就報錯
+    if a.cont and any(i["type"] == "dir" for i in items):
+        raise CliError("usage", "--continue 只能用在單一檔案；清單裡有資料夾（zip 不支援續傳）", code="resume_unsupported", hint="資料夾請不加 --continue")
+    if a.unzip and a.cont:
+        raise CliError("usage", "--unzip 不能搭配 --continue（資料夾的 zip 不支援續傳）")
+    if a.unzip and not a.force:                                 # 下載前先預檢：伺服器的 zip 最上層是資料夾本身的名字，解在 -o 決定的位置；已存在就直接 5，不用等整包下載完
+        for p, it in zip(paths, items):
+            if it["type"] == "dir":
+                root = os.path.realpath(_zip_root(a.output))
+                clash = os.path.join(root, os.path.basename(p) or "drive")
+                if os.path.lexists(clash):
+                    raise CliError("conflict", f"本機已經有 {clash}，沒有下載", code="exists", conflicts=[clash],
+                                   hint="加 --force 合併進去（同名檔案會被覆蓋），或用 -o 指定別的資料夾")
+    res = [_download(api, p, a.output, a.force, a.progress, a.cont, it) for p, it in zip(paths, items)]
+    if a.unzip:
+        res = [_unzip_result(r, a.force) if r["type"] == "dir" else r for r in res]
+    emit({"downloaded": res}, lambda: "\n".join(f"{r['remote']} → {r['local']}（{human_size(r['bytes'])}" + (f"，從 {human_size(r['resumed_from'])} 續傳" if "resumed_from" in r else "") + "）" for r in res))
+
+
+def _conflict_flags(a):
+    if a.replace and a.auto_rename:
+        raise CliError("usage", "--replace 和 --auto-rename 不能一起用")
+    return {"replace": "1"} if a.replace else {"conflict": "auto"} if a.auto_rename else {}
+
+
+def _upload(api, remote_dir, name, local, flags, progress=False):
+    size = os.path.getsize(local)
+    with open(local, "rb") as f:
+        prog = Progress(f"上傳 {name}", size) if progress else None
+        body = ProgressFile(f, prog) if prog else f
+        r = api.request("PUT", "/drive/api/upload", {"path": remote_dir, "name": name, **flags}, body=body, headers={"Content-Length": str(size), "Accept": "application/json"})
+        if prog:
+            prog.finish()
+    saved = r.get("name") or name.rpartition("/")[2]                 # 伺服器實際存成的名字（--auto-rename 時會和想存的不同）：remote 要指到真正存在的那個檔案
+    return {"local": local, "remote": show("/".join(x for x in (remote_dir, name.rpartition("/")[0], saved) if x)), "saved_as": saved, "bytes": size}
+
+
+ZIP_PART_BYTES = 1024 ** 3                                      # 一份 zip 約 1 GB（伺服器與 Caddy 單次請求上限約 2 GB）
+ZIP_PART_ENTRIES = 10000
+
+
+def _sz(p):
+    return 0 if os.path.isdir(p) else os.path.getsize(p)
+
+
+def _zip_parts(items):
+    """items: [(本機路徑, 雲端相對路徑)]，依大小與數量切成幾份（順序不變）；超大的單一檔案自己一份。"""
+    out, cur, size = [], [], 0
+    for it in items:
+        sz = _sz(it[0])
+        if cur and (size + sz > ZIP_PART_BYTES or len(cur) >= ZIP_PART_ENTRIES):
+            out.append(cur)
+            cur, size = [], 0
+        cur.append(it)
+        size += sz
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _build_zip(items, tmpdir):
+    """把這一份檔案打成「不壓縮」的 zip（jpg、mp4 本來就壓不了），寫在暫存資料夾；回傳路徑。"""
+    import zipfile
+    zp = os.path.join(tmpdir, "part.zip")
+    with zipfile.ZipFile(zp, "w", zipfile.ZIP_STORED, strict_timestamps=False) as z:
+        for local, rel in items:
+            z.write(local, rel)
+    return zp
+
+
+def _zip_precheck(api, remote_dir, rels):
+    """上傳前先問伺服器：這些相對路徑放進去會不會衝突。同名衝突整批拒絕（和網頁一致），所以在送出任何東西之前就失敗。"""
+    bad, count = [], 0
+    for i in range(0, len(rels), 20000):
+        r = api.request("POST", "/drive/api/upload-zip/check", json_body={"path": remote_dir, "files": rels[i:i + 20000]})
+        bad += r["conflicts"]
+        count += r["count"]
+    if count:
+        raise CliError("conflict", f"已有同名項目，整批沒有上傳（{count} 個衝突）", code="exists", conflicts=bad[:20], count=count,
+                       hint="資料夾用 zip 上傳時，同名一律整批拒絕。要逐檔覆蓋或改名請加 --no-zip 搭配 --replace／--auto-rename")
+
+
+def _upload_zipfile(api, remote_dir, zpath, label, progress):
+    size = os.path.getsize(zpath)
+    with open(zpath, "rb") as f:
+        prog = Progress(f"上傳 {label}", size) if progress else None
+        body = ProgressFile(f, prog) if prog else f
+        r = api.request("PUT", "/drive/api/upload-zip", {"path": remote_dir}, body=body, headers={"Content-Length": str(size), "Accept": "application/json"})
+        if prog:
+            prog.finish()
+    return r
+
+
+def _put_zipmode(a, api, remote_dir, zplan):
+    """資料夾（-r）預設走 zip：一份 zip 一個請求，伺服器解壓；上層資料夾不存在會自動建立。"""
+    if a.replace or a.auto_rename:
+        raise CliError("usage", "資料夾用 zip 上傳時，同名衝突一律整批拒絕，不能搭配 --replace／--auto-rename", code="zip_no_conflict_options",
+                       hint="要逐檔覆蓋或改名，加 --no-zip（會一個檔案一個請求，比較慢）")
+    ok, is_file = _dry_dir(api, remote_dir)
+    if is_file:
+        raise CliError("usage", f"{show(remote_dir)} 是檔案，不是資料夾", code="not_a_directory")
+    rels = [r for _, r in zplan]                                 # 空資料夾（以 / 結尾）也一起問伺服器：同名檔案擋住的話整批拒絕
+    _zip_precheck(api, remote_dir, rels)
+    parts = _zip_parts(zplan)
+    if a.dry_run:
+        return {"dry_run": True, "would_upload_zip": {"files": sum(1 for _, r in zplan if not r.endswith("/")), "parts": len(parts), "bytes": sum(_sz(p) for p, _ in zplan), "empty_dirs": sum(1 for _, r in zplan if r.endswith("/")),
+                                                       "to": show(remote_dir) or "/"}}
+    done = []
+    for i, items in enumerate(parts, 1):
+        tmpdir = tempfile.mkdtemp(prefix="dragon-zip-")
+        try:
+            zp = _build_zip(items, tmpdir)
+            label = f"{items[0][1].split('/')[0]}（第 {i}/{len(parts)} 份，{len(items)} 個檔案）" if len(parts) > 1 else f"{items[0][1].split('/')[0]}（{len(items)} 個檔案）"
+            try:
+                _upload_zipfile(api, remote_dir, zp, label, a.progress)
+            except CliError as e:
+                err = {"code": e.code, "message": e.message}
+                e.extra.update(uploaded=done, failed=[{"local": p, "error": err, "part": f"{i}/{len(parts)}"} for p, _ in items],
+                               not_run=[p for later in parts[i:] for p, _ in later])           # 這一份整份都沒寫進去（伺服器是整份成功或整份不留）；後面的份數沒有執行
+                raise
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        for local, rel in items:
+            if rel.endswith("/"):
+                continue                                         # 空資料夾不算「檔案」，另外在 empty_dirs 回報
+            done.append({"local": local, "remote": show("/".join(x for x in (remote_dir, rel) if x)), "saved_as": rel.rpartition("/")[2], "bytes": os.path.getsize(local)})
+        say(f"已上傳第 {i}/{len(parts)} 份（{len(items)} 個檔案）")
+    return {"uploaded": done, "empty_dirs": sum(1 for _, r in zplan if r.endswith("/"))}
+
+
+def _put_extract(a, api, remote_dir, srcs):
+    """put x.zip… 雲端資料夾 --extract：把現成的 zip 上傳並解壓縮到那個資料夾（同名整批拒絕，缺的資料夾自動建立）。
+    多份 zip 是一份一份上傳。失敗時只輸出一筆結果（和 put 其他情況相同）：uploaded＝已完成的 zip、failed＝失敗的那份、not_run＝沒執行的。
+    送出任何東西之前，會先檢查每份 zip 與雲端、以及 zip 與 zip 之間有沒有同名（整批拒絕，所以不會「第一份寫了、第二份才失敗」）。"""
+    import zipfile
+    if a.replace or a.auto_rename:
+        raise CliError("usage", "--extract 時同名衝突一律整批拒絕，不能搭配 --replace／--auto-rename")
+    names_of = {}
+    for s in srcs:
+        if not os.path.isfile(s) or not s.lower().endswith(".zip"):
+            raise CliError("usage", f"--extract 只收 .zip 檔：{s}", code="not_a_zip")
+        try:
+            with zipfile.ZipFile(s) as z:
+                names_of[s] = [n for n in z.namelist() if not n.endswith("/")]
+        except zipfile.BadZipFile:
+            raise CliError("usage", f"{s} 不是有效的 zip 檔", code="bad_zip")
+    ok, is_file = _dry_dir(api, remote_dir)
+    if is_file:
+        raise CliError("usage", f"{show(remote_dir)} 是檔案，不是資料夾", code="not_a_directory")
+
+    def batch_error(e, failed_src, uploaded):
+        err = {"code": e.code, "message": e.message, **({"conflicts": e.extra["conflicts"]} if e.extra.get("conflicts") else {})}
+        e.extra.update(uploaded=uploaded, failed=[{"local": failed_src, "error": err}],
+                       not_run=[x for x in srcs if x != failed_src and x not in [u["local"] for u in uploaded]])
+        return e
+    seen = {}
+    for s in srcs:                                              # 先全部檢查完才開始送
+        try:
+            _zip_precheck(api, remote_dir, names_of[s])
+            dup = sorted({n for n in names_of[s] if n in seen})
+            if dup:
+                raise CliError("conflict", f"{os.path.basename(s)} 和 {os.path.basename(seen[dup[0]])} 有同名檔案，整批沒有上傳（{len(dup)} 個衝突）", code="exists",
+                               conflicts=dup[:20], count=len(dup), hint="同一批 zip 之間也不能有同名；請分開上傳，或先整理 zip 的內容")
+        except CliError as e:
+            raise batch_error(e, s, [])
+        for n in names_of[s]:
+            seen.setdefault(n, s)
+    if a.dry_run:
+        emit({"dry_run": True, "would_extract": [{"local": s, "to": show(remote_dir) or "/"} for s in srcs]}, lambda: "\n".join(f"（預演）{s} 解壓縮到 {show(remote_dir) or '/'}" for s in srcs))
+        return
+    res = []
+    for s in srcs:
+        try:
+            r = _upload_zipfile(api, remote_dir, s, os.path.basename(s), a.progress)
+        except CliError as e:                                   # 檢查之後才發生的事（別人同時寫入、網路中斷…）
+            raise batch_error(e, s, res)
+        res.append({"local": s, "files": r["files"], "bytes": r["bytes"], "to": show(remote_dir) or "/"})
+        say(f"{s} → {show(remote_dir) or '/'}（解壓縮 {r['files']} 個檔案）")
+    emit({"extracted": res, "count": sum(r["files"] for r in res)}, f"完成：解壓縮 {sum(r['files'] for r in res)} 個檔案")
+
+
+def cmd_put(a, api):
+    *srcs, dest = a.paths if len(a.paths) > 1 else (a.paths + [""])
+    if len(a.paths) < 2:
+        raise CliError("usage", "用法：dragon put 本機檔案… 雲端資料夾", hint="例如 dragon put ./a.jpg ./b.jpg /bongo/data")
+    remote_dir = rpath(dest)
+    if a.extract:
+        return _put_extract(a, api, remote_dir, srcs)
+    flags = _conflict_flags(a)
+    plan, zplan = [], []
+    skipped_links, skipped_empty = [], []
+    for s in srcs:
+        if os.path.isdir(s):
+            if not a.recursive:
+                raise CliError("usage", f"{s} 是資料夾", hint="要上傳整個資料夾請加 -r")
+            base = os.path.basename(os.path.abspath(s))
+            for dp, dn, fn in os.walk(s):
+                links = [d for d in dn if os.path.islink(os.path.join(dp, d))] + [f for f in fn if os.path.islink(os.path.join(dp, f))]
+                skipped_links += [os.path.join(dp, x) for x in links]
+                dn[:] = sorted(d for d in dn if not os.path.islink(os.path.join(dp, d)))
+                files_here = sorted(f for f in fn if not os.path.islink(os.path.join(dp, f)))
+                rel_dir = os.path.relpath(dp, s)
+                prefix = [base] + ([rel_dir] if rel_dir != "." else [])
+                if not dn and not files_here and not links:        # 真正空的資料夾（沒有任何東西）
+                    if a.no_zip:
+                        skipped_empty.append(dp)                    # 逐檔模式沒辦法建立空資料夾：回報，不要靜默丟掉
+                    else:
+                        zplan.append((dp, "/".join(prefix).replace("\\", "/") + "/"))
+                for f in files_here:
+                    p = os.path.join(dp, f)
+                    (plan if a.no_zip else zplan).append((p, "/".join(prefix + [f]).replace("\\", "/")))
+        elif os.path.isfile(s):
+            plan.append((s, os.path.basename(s)))
+        else:
+            raise CliError("notfound", f"本機找不到：{s}", code="local_not_found")
+    if skipped_links or skipped_empty:                          # 沒有被上傳的東西要說清楚，不能靜默丟掉
+        msg = "；".join(x for x in ((f"略過 {len(skipped_links)} 個符號連結（不會上傳）：" + "、".join(skipped_links[:5]) + ("…" if len(skipped_links) > 5 else "")) if skipped_links else "",
+                                    (f"略過 {len(skipped_empty)} 個空資料夾（--no-zip 逐檔上傳無法建立空資料夾；預設的 zip 模式會一併建立）：" + "、".join(skipped_empty[:5]) + ("…" if len(skipped_empty) > 5 else "")) if skipped_empty else "") if x)
+        if not Ctx.json and not Ctx.quiet:
+            print("注意：" + msg, file=sys.stderr)
+    skipped = {**({"symlinks": skipped_links} if skipped_links else {}), **({"empty_dirs": skipped_empty} if skipped_empty else {})}
+    if not any(not r.endswith("/") for _, r in zplan) and not plan:
+        raise CliError("usage", "沒有要上傳的檔案（資料夾裡沒有任何一般檔案）", code="nothing_to_upload", **({"skipped": skipped} if skipped else {}))
+    zres = None
+    if zplan and a.dry_run:
+        zres = _put_zipmode(a, api, remote_dir, zplan)
+        if not plan:
+            z = zres["would_upload_zip"]
+            emit({**zres, **({"skipped": skipped} if skipped else {})}, f"（預演）{z['files']} 個檔案{'、' + str(z['empty_dirs']) + ' 個空資料夾' if z['empty_dirs'] else ''}（{human_size(z['bytes'])}）會打成 {z['parts']} 份 zip 上傳到 {z['to']}")
+            return
+    if a.dry_run:                                               # 預演：逐檔預測，同名衝突等用和真的執行一樣的錯誤與退出碼失敗
+        _dry_root(api, remote_dir, a.parents)
+        cache, would, failed = {}, [], []
+        for p, n in plan:
+            try:
+                final = _dry_upload_target(api, remote_dir, n, a.replace, a.auto_rename, cache)
+                would.append({"local": p, "remote": show("/".join(x for x in (remote_dir, n.rpartition("/")[0], final) if x))})
+            except CliError as e:
+                if not a.keep_going:
+                    raise
+                failed.append({"local": p, "error": {"code": e.code, "message": e.message}})
+        if failed:
+            raise CliError("error", f"{len(failed)} 個檔案上傳會失敗", code="partial", failed=failed, would_upload=would)
+        emit({"dry_run": True, "would_upload": would, **({"would_upload_zip": zres["would_upload_zip"]} if zres else {})}, lambda: "\n".join(f"（預演）{w['local']} → {w['remote']}" for w in would))
+        return
+    zdone, zempty = [], 0
+    if zplan:                                                   # 資料夾先走 zip；之後單檔照舊
+        try:
+            zr = _put_zipmode(a, api, remote_dir, zplan)
+            zdone, zempty = zr["uploaded"], zr["empty_dirs"]
+        except CliError as e:
+            if "not_run" in e.extra:
+                e.extra["not_run"] = e.extra["not_run"] + [p for p, _ in plan]
+            raise
+        if not plan:
+            emit({"count": len(zdone), "bytes": sum(d["bytes"] for d in zdone), "uploaded": zdone, "empty_dirs": zempty, **({"skipped": skipped} if skipped else {})},
+                 f"完成：上傳 {len(zdone)} 個檔案（{human_size(sum(d['bytes'] for d in zdone))}）" + (f"，另外建立 {zempty} 個空資料夾" if zempty else ""))
+            return
+    _need_dir(api, remote_dir, a.parents)
+    jobs = a.jobs
+    if jobs < 1 or jobs > MAX_JOBS:
+        raise CliError("usage", f"--jobs 要在 1～{MAX_JOBS} 之間（收到 {jobs}）", hint=f"伺服器對同一個人同時進行的大檔上傳上限是 5 個，網頁自己會用 2 個，所以 CLI 最多 {MAX_JOBS}")
+    stop = threading.Event()
+
+    def run_one(item):
+        if stop.is_set():                                       # 沒有 --keep-going 時，有一個失敗就不再開始新的
+            return ("skip", None)
+        p, n = item
+        try:
+            r = _upload(api, remote_dir, n, p, flags, a.progress)
+            say(f"{p} → {r['remote']}" + (f"（改名為 {r['saved_as']}）" if r["saved_as"] != os.path.basename(n) else ""))
+            return ("ok", r)
+        except CliError as e:
+            if not a.keep_going:
+                stop.set()
+            return ("err", (p, e))
+    if jobs == 1:
+        outs = []
+        for item in plan:
+            outs.append(run_one(item))
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=jobs) as ex:
+            outs = list(ex.map(run_one, plan))                  # 結果照原本的順序，不是完成的順序
+    done = zdone + [o[1] for o in outs if o[0] == "ok"]
+    failed = [{"local": o[1][0], "error": {"code": o[1][1].code, "message": o[1][1].message}} for o in outs if o[0] == "err"]
+    not_run = [item[0] for item, o in zip(plan, outs) if o[0] == "skip"]       # 沒有 --keep-going 時，第一個失敗之後不再開始的項目
+    first_err = next((o[1][1] for o in outs if o[0] == "err"), None)
+    if first_err is not None:
+        # 失敗時只輸出「一筆」結果（stderr 的 {"ok": false, "error": {...}}，stdout 不會有 ok:true）：
+        # 已上傳（uploaded）、失敗（failed）、沒執行（not_run）放在同一筆，要補傳哪些一眼就看得出來
+        if a.keep_going:
+            raise CliError("error", f"{len(failed)} 個檔案上傳失敗（{len(done)} 個成功）", code="partial", failed=failed, uploaded=done, not_run=not_run)
+        first_err.extra.update(uploaded=done, failed=failed, not_run=not_run)
+        raise first_err
+    emit({"count": len(done), "bytes": sum(d["bytes"] for d in done), "uploaded": done, **({"empty_dirs": zempty} if zempty else {}), **({"skipped": skipped} if skipped else {})},
+         f"完成：上傳 {len(done)} 個檔案（{human_size(sum(d['bytes'] for d in done))}）")
+
+
+def cmd_write(a, api):
+    path = rpath(a.path, False)
+    if a.content is not None:                                   # 位置參數只認 -（＝標準輸入）；其他內容一律要用 --text，避免和路徑混淆
+        if a.content != "-":
+            raise CliError("usage", f"write 的內容請用 --text 內容，或用 - 代表標準輸入（收到：{a.content[:20]}）", hint="例如 dragon write /a.txt --text 'hello'，或 echo hello | dragon write /a.txt -")
+        a.stdin = True
+    if a.text is not None and a.stdin:
+        raise CliError("usage", "--text 和 --stdin 只能選一個")
+    if a.text is None and not a.stdin:
+        raise CliError("usage", "要寫什麼？用 --text 內容 或 --stdin")
+    enc = _check_encoding(a.encoding)
+    if a.text is not None:
+        text = a.text
+    else:                                                       # 標準輸入一律當 UTF-8 文字讀；要存成別的編碼用 --encoding
+        raw = sys.stdin.buffer.read()
+        try:
+            if b"\x00" in raw:
+                raise ValueError
+            text = raw.decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            raise CliError("usage", "write 只寫文字，這份標準輸入看起來是二進位（或不是 UTF-8）", code="binary_content", hint="圖片、壓縮檔等請用 `dragon put`")
+    try:
+        data = text.encode(enc)
+    except UnicodeEncodeError as e:
+        raise CliError("usage", f"內容有字元沒辦法用 {enc} 編碼：{e.reason}", code="encoding_error", hint="換一個涵蓋更廣的編碼（utf-8），或移除那些字元")
+    if len(data) > WRITE_MAX:
+        raise CliError("quota", f"write 只用來寫小的文字檔（上限 {human_size(WRITE_MAX)}），這份有 {human_size(len(data))}", code="too_large", hint="大檔案用 `dragon put`")
+    parent, _, name = path.rpartition("/")
+    flags = _conflict_flags(a)
+    if a.dry_run:                                               # 預演：同名衝突、上層不存在等，用和真的執行一樣的錯誤與退出碼失敗
+        _dry_root(api, parent, a.parents)
+        final = _dry_upload_target(api, parent, name, a.replace, a.auto_rename, {})
+        shown = show(f"{parent}/{final}" if parent else final)
+        emit({"dry_run": True, "would_write": shown, "bytes": len(data)}, f"（預演）寫入 {shown}（{len(data)} bytes）")
+        return
+    _need_dir(api, parent, a.parents)
+    r = api.request("PUT", "/drive/api/upload", {"path": parent, "name": name, **flags}, body=data, headers={"Content-Length": str(len(data)), "Accept": "application/json"})
+    emit({"path": show(f"{parent}/{r['name']}" if parent else r["name"]), "bytes": len(data)}, f"已寫入 {show(path)}（{len(data)} bytes）")
+
+
+def _mkdirs(api, path, parents=True):
+    """建立 path（parents=True 連上層一起建、已存在的資料夾不算錯）；回傳這次新建的路徑清單。"""
+    parts = path.split("/")
+    made = []
+    for i in range(0 if parents else len(parts) - 1, len(parts)):
+        parent, name = "/".join(parts[:i]), parts[i]
+        try:
+            api.request("POST", "/drive/api/mkdir", json_body={"path": parent, "name": name})
+            made.append(show("/".join(parts[:i + 1])))
+        except CliError as e:
+            if e.kind == "conflict" and parents:
+                if find_item(api, "/".join(parts[:i + 1]))["type"] != "dir":
+                    raise CliError("conflict", f"{show('/'.join(parts[:i + 1]))} 已經是檔案，不能當資料夾", code="exists")
+                continue
+            raise
+    return made
+
+
+def _plan_mkdirs(api, path, parents):
+    """--dry-run：不建立任何東西，算出「真的執行會建立哪些」；遇到真的執行也會失敗的情況（已存在、上層不存在、路徑上有檔案）就用同樣的錯誤失敗。"""
+    parts = path.split("/")
+    would, missing = [], False
+    for i in range(len(parts)):
+        sub = "/".join(parts[:i + 1])
+        if missing:                                             # 上層不存在，底下的一定也要建
+            would.append(show(sub))
+            continue
+        try:
+            it = find_item(api, sub)
+        except CliError as e:
+            if e.kind != "notfound":
+                raise
+            if i < len(parts) - 1 and not parents:
+                raise CliError("notfound", f"上層資料夾不存在：{show(sub)}", code="not_found", hint="加 -p 連上層一起建立")
+            missing = True
+            would.append(show(sub))
+            continue
+        if it["type"] != "dir":
+            raise CliError("conflict", f"{show(sub)} 已經是檔案，不能當資料夾", code="exists")
+        if i == len(parts) - 1 and not parents:
+            raise CliError("conflict", f"已經有同名的項目：{show(sub)}", code="exists")
+    return would
+
+
+def cmd_mkdir(a, api):
+    path = rpath(a.path, False)
+    if a.dry_run:
+        would = _plan_mkdirs(api, path, a.parents)
+        emit({"dry_run": True, "path": show(path), "would_create": would}, "\n".join(f"（預演）建立 {x}" for x in would) or f"（預演）{show(path)} 已經存在，什麼都不會做")
+        return
+    made = _mkdirs(api, path, a.parents)
+    emit({"path": show(path), "created": made}, f"已建立 {', '.join(made)}" if made else f"{show(path)} 已經存在")
+
+
+def _dry_dir(api, remote_dir):
+    """--dry-run 版的 _need_dir：不建立任何東西，只回傳 (資料夾存在嗎, 是不是檔案)。"""
+    if not remote_dir:
+        return True, False
+    try:
+        return True, find_item(api, remote_dir)["type"] != "dir"
+    except CliError as e:
+        if e.kind != "notfound":
+            raise
+        return False, False
+
+
+def _dry_root(api, remote_dir, parents):
+    """--dry-run：上傳的目的資料夾要先成立，錯誤與真的執行（_need_dir）一致：不存在且沒有 -p → 4（parent_not_found）；是檔案 → 2。"""
+    ok, is_file = _dry_dir(api, remote_dir)
+    if is_file:
+        raise CliError("usage", f"{show(remote_dir)} 是檔案，不是資料夾", code="not_a_directory")
+    if not ok and not parents:
+        raise CliError("notfound", f"雲端資料夾不存在：{show(remote_dir)}", code="parent_not_found", hint=f"先 `dragon mkdir -p {show(remote_dir)}`，或加 -p／--parents 讓 put、write 自動建立")
+
+
+def _dry_upload_target(api, remote_dir, name, replace, auto, cache):
+    """--dry-run：預測上傳 remote_dir/name 的結果，同名衝突的錯誤與真的執行一致（沒有 --replace／--auto-rename → 5）。回傳最後會存成的名字。
+    name 可以帶子資料夾（put -r）；那個子資料夾還不存在就不會有衝突。"""
+    sub, _, base = name.rpartition("/")
+    folder = "/".join(x for x in (remote_dir, sub) if x)
+    if folder not in cache:
+        try:
+            cache[folder] = {i["name"]: i for i in list_dir(api, folder)}
+        except CliError as e:
+            if e.kind != "notfound":
+                raise
+            cache[folder] = {}
+    have = cache[folder]
+    if base not in have:
+        return base
+    if have[base]["type"] == "dir":
+        raise CliError("conflict", f"已有同名的資料夾：{show(folder + '/' + base)}", code="exists", status=409)
+    if replace:
+        return base
+    if auto:
+        stem, ext = os.path.splitext(base)
+        i = 1
+        while f"{stem} ({i}){ext}" in have:
+            i += 1
+        return f"{stem} ({i}){ext}"
+    raise CliError("conflict", "已有同名項目", code="exists", status=409, name=base)
+
+
+def _need_dir(api, remote_dir, parents):
+    """上傳前確認雲端資料夾存在；-p 就順便建立，不然給清楚的錯誤。"""
+    if not remote_dir:
+        return
+    try:
+        it = find_item(api, remote_dir)
+    except CliError as e:
+        if e.kind != "notfound":
+            raise
+        if parents:
+            _mkdirs(api, remote_dir)
+            return
+        raise CliError("notfound", f"雲端資料夾不存在：{show(remote_dir)}", code="parent_not_found", hint=f"先 `dragon mkdir -p {show(remote_dir)}`，或加 -p／--parents 讓 put、write 自動建立")
+    if it["type"] != "dir":
+        raise CliError("usage", f"{show(remote_dir)} 是檔案，不是資料夾", code="not_a_directory")
+
+
+def cmd_mv(a, api):
+    *srcs, dest = a.paths if len(a.paths) > 1 else [None, None]
+    if len(a.paths) < 2:
+        raise CliError("usage", "用法：dragon mv 來源… 目的資料夾", hint="改名請用 `dragon rename 路徑 新名字`")
+    srcs = [rpath(s, False) for s in srcs]
+    dest = rpath(dest)
+    for s in srcs:
+        find_item(api, s)
+    if find_item(api, dest)["type"] != "dir":
+        raise CliError("usage", f"目的 {show(dest)} 不是資料夾", hint="mv 是把東西搬進資料夾；改名用 `dragon rename`")
+    if a.dry_run:                                               # 讓伺服器做一次「只檢查、不動手」：同名衝突、資料夾搬進自己裡面等，錯誤與真的執行完全一致
+        n = api.request("POST", "/drive/api/move", json_body={"paths": srcs, "dest": dest, "dry_run": True, **({"conflict": "auto"} if a.auto_rename else {})})["count"]
+        emit({"dry_run": True, "would_move": [show(s) for s in srcs], "to": show(dest), "count": n}, "\n".join(f"（預演）{show(s)} → {show(dest)}/" for s in srcs))
+        return
+    r = api.request("POST", "/drive/api/move", json_body={"paths": srcs, "dest": dest, **({"conflict": "auto"} if a.auto_rename else {})})
+    emit({"moved": r["count"], "to": show(dest)}, f"已搬移 {r['count']} 項到 {show(dest)}/")
+
+
+def cmd_cp(a, api):
+    """雲端內複製（伺服器用硬連結：不佔空間、不論多大都幾乎瞬間；改複本不會影響原檔）。語意對齊 mv，另外資料夾要加 -r。"""
+    if len(a.paths) < 2:
+        raise CliError("usage", "用法：dragon cp 來源… 目的資料夾", hint="例如 dragon cp /bongo/a.jpg /bongo/b.jpg /bongo/backup；複製並改名請先 cp 再 rename")
+    *srcs, dest = a.paths
+    srcs = [rpath(x, False) for x in srcs]
+    dest = rpath(dest)
+    if a.replace and a.auto_rename:
+        raise CliError("usage", "--replace 和 --auto-rename 不能一起用")
+    items = [find_item(api, x) for x in srcs]
+    dirs = [show(x) for x, i in zip(srcs, items) if i["type"] == "dir"]
+    if dirs and not a.recursive:
+        raise CliError("usage", f"{dirs[0]} 是資料夾", code="needs_recursive", hint="要複製整個資料夾請加 -r")
+    if find_item(api, dest)["type"] != "dir":
+        raise CliError("usage", f"目的 {show(dest)} 不是資料夾", hint="cp 是把東西複製進資料夾；複製並改名請先 cp 再 rename")
+    conflict = "replace" if a.replace else "auto" if a.auto_rename else None
+    if a.dry_run:                                               # 讓伺服器做一次「只規劃、不動手」：包含資料夾裡面的同名衝突，錯誤與真的執行完全一致
+        r = api.request("POST", "/drive/api/copy", json_body={"paths": srcs, "dest": dest, "dry_run": True, **({"conflict": conflict} if conflict else {})})
+        emit({"dry_run": True, "would_copy": [show(x) for x in srcs], "to": show(dest), "files": r["files"], "dirs": r["dirs"]}, "\n".join(f"（預演）{show(x)} → {show(dest)}/" for x in srcs))
+        return
+    r = api.request("POST", "/drive/api/copy", json_body={"paths": srcs, "dest": dest, **({"conflict": conflict} if conflict else {})})
+    emit({"copied": r["count"], "files": r["files"], "dirs": r["dirs"], "to": show(dest)},
+         f"已複製 {r['count']} 項（{r['files']} 個檔案）到 {show(dest)}/（硬連結：不佔空間，改複本不會影響原檔）")
+
+
+def cmd_rename(a, api):
+    path = rpath(a.path, False)
+    find_item(api, path)
+    if a.dry_run:                                               # 讓伺服器做一次「只檢查、不動手」：新名字不合法、同名衝突，錯誤與真的執行完全一致
+        api.request("POST", "/drive/api/rename", json_body={"path": path, "name": a.name, "dry_run": True})
+        emit({"dry_run": True, "would_rename": show(path), "to": a.name}, f"（預演）{show(path)} → {a.name}")
+        return
+    api.request("POST", "/drive/api/rename", json_body={"path": path, "name": a.name})
+    parent = path.rpartition("/")[0]
+    emit({"path": show(f"{parent}/{a.name}" if parent else a.name), "old": show(path)}, f"已改名：{show(path)} → {a.name}")
+
+
+def cmd_rm(a, api):
+    paths = [rpath(p, False) for p in a.paths]
+    paths = [p for p in paths if _exists(api, p, a.ignore_missing)]
+    if a.dry_run:
+        emit({"dry_run": True, "would_trash": [show(p) for p in paths]}, "\n".join(f"（預演）移到垃圾桶：{show(p)}" for p in paths))
+        return
+    if not paths:
+        emit({"trashed": 0, "paths": []}, "沒有要刪除的項目")
+        return
+    r = api.request("POST", "/drive/api/delete", json_body={"paths": paths})
+    emit({"trashed": r["count"], "paths": [show(p) for p in paths], "recoverable_days": 7, "hint": "用 `dragon trash ls` 查看、`dragon trash restore ID` 還原"},
+         f"已移到垃圾桶 {r['count']} 項（7 天內可以還原：dragon trash ls）")
+
+
+def _exists(api, p, ignore_missing):
+    try:
+        find_item(api, p)
+        return True
+    except CliError:
+        if ignore_missing:
+            return False
+        raise
+
+
+def cmd_trash(a, api):
+    if a.action == "ls":
+        items = api.request("GET", "/drive/api/trash")["items"]
+        emit({"count": len(items), "items": items}, lambda: "\n".join(
+            f"{it['id']}  {fmt_time(it['at'])}  {'d' if it['type'] == 'dir' else '-'}  {human_size(it['size']):>9}  {show(it['orig'])}  (by {it['by'] or '-'})" for it in items) or "垃圾桶是空的")
+    elif a.action == "restore":
+        if not a.ids:
+            raise CliError("usage", "要還原哪些？給 ID（`dragon trash ls` 可以看到）")
+        if a.dry_run:
+            by_id = {it["id"]: it for it in api.request("GET", "/drive/api/trash")["items"]}
+            plan = []
+            for tid in a.ids:
+                it = by_id.get(tid)
+                if it is None:
+                    raise CliError("notfound", f"垃圾桶裡沒有這個 ID：{tid}", code="not_found", hint="用 `dragon trash ls` 看有哪些")
+                orig = rpath(it["orig"], strict=False)
+                parent = orig.rpartition("/")[0]
+                try:
+                    find_item(api, parent)
+                    parent_ok = True
+                except CliError:
+                    parent_ok = False
+                try:
+                    find_item(api, orig)
+                    clash = True
+                except CliError:
+                    clash = False
+                if not parent_ok and not a.to:
+                    raise CliError("conflict", "原本的資料夾已經不存在", code="parent_missing", status=409, missing=[parent], hint="加 --to rebuild（重建原路徑）或 --to root（放到根目錄的「已還原」）")
+                if clash and it["type"] != "dir" and not a.auto_rename:                    # 同名「資料夾」會合併，檔案撞名才會擋
+                    raise CliError("conflict", "原位置已有同名項目", code="exists", status=409, conflicts=[show(orig)], hint="加 --auto-rename")
+                plan.append({"id": tid, "orig": show(orig), "parent_exists": parent_ok, "name_conflict": clash})
+            emit({"dry_run": True, "would_restore": plan, "note": "原資料夾不存在時，實際還原需要 --to rebuild（重建原路徑）或 --to root；同名項目存在時需要 --auto-rename"},
+                 lambda: "\n".join(f"（預演）還原 {x['orig']}" + ("" if x["parent_exists"] else "（原資料夾已不存在）") + ("（原位置已有同名項目）" if x["name_conflict"] else "") for x in plan))
+            return
+        r = api.request("POST", "/drive/api/trash/restore", json_body={"ids": a.ids, **({"parent": a.to} if a.to else {}), **({"conflict": "auto"} if a.auto_rename else {})})
+        emit({"restored": r["count"]}, f"已還原 {r['count']} 項")
+    elif a.action == "purge":
+        if not a.all and not a.ids:
+            raise CliError("usage", "要永久刪除哪些？給 ID，或用 --all")
+        if a.dry_run:                                           # 預演不需要 --yes：它不會刪任何東西
+            items = api.request("GET", "/drive/api/trash")["items"]
+            if not a.all:
+                by_id = {it["id"]: it for it in items}
+                missing = [t for t in a.ids if t not in by_id]
+                if missing:
+                    raise CliError("notfound", f"垃圾桶裡沒有這個 ID：{missing[0]}", code="not_found", hint="用 `dragon trash ls` 看有哪些")
+                items = [by_id[t] for t in a.ids]
+            emit({"dry_run": True, "would_purge": [{"id": it["id"], "orig": show(rpath(it["orig"], strict=False)), "size": it["size"]} for it in items], "bytes": sum(it["size"] for it in items),
+                  "note": "永久刪除無法復原；實際執行必須加 --yes"},
+                 lambda: "\n".join(f"（預演）永久刪除 {show(rpath(it['orig'], strict=False))}（{human_size(it['size'])}）" for it in items) + f"\n共 {len(items)} 項；實際執行要加 --yes，而且無法復原")
+            return
+        if not a.yes:
+            raise CliError("refused", "永久刪除無法復原，必須明確加 --yes", code="needs_yes", hint="確認後重跑並加上 --yes；想先看會刪什麼，加 --dry-run")
+        r = api.request("POST", "/drive/api/trash/purge", json_body={"all": True} if a.all else {"ids": a.ids})
+        emit({"purged": r["count"]}, f"已永久刪除 {r['count']} 項")
+
+
+def cmd_search(a, api):
+    r = api.request("GET", "/drive/api/search", {"q": a.query, **({"re": "1"} if a.regex else {}), **({"path": "1"} if a.path else {})})
+    items = [{**it, "path": show(f"{it['dir']}/{it['name']}" if it.get("dir") else it["name"])} for it in r.get("items", [])]
+
+    def human():
+        lines = [("d  " if it.get("type") == "dir" else "-  ") + it["path"] for it in items]
+        if r.get("truncated"):
+            lines.append("…（結果太多，已截斷；請把關鍵字寫得更具體）")
+        return "\n".join(lines) or "沒有符合的項目"
+    emit({"query": a.query, "count": len(items), "truncated": bool(r.get("truncated")), "items": items}, human)
+
+
+def _iso(t):
+    return datetime.datetime.fromtimestamp(t).astimezone().isoformat(timespec="seconds")
+
+
+def _norm_event(r):
+    """伺服器的活動紀錄欄位很短（t 時間、u 使用者、a 動作、p 路徑、to 目的路徑…）：轉成清楚的欄位名。"""
+    t = int(r.get("t", 0))
+    e = {"time": t, "time_iso": _iso(t), "user": r.get("u", ""), "action": r.get("a", ""), "path": show(rpath(r["p"], strict=False)) if r.get("p") else None}
+    for k, v in r.items():
+        if k not in ("t", "u", "a", "p"):
+            e[k] = show(rpath(v, strict=False)) if k == "to" and isinstance(v, str) else v
+    return e
+
+
+def _parse_since(v):
+    import re
+    import time
+    m = re.fullmatch(r"(\d+)([smhd])", v.strip())
+    if m:
+        return time.time() - int(m.group(1)) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
+    for f in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.datetime.strptime(v.strip(), f).timestamp()
+        except ValueError:
+            continue
+    raise CliError("usage", f"--since 看不懂：{v}", hint="例如 30m、2h、1d，或 2026-12-01、2026-12-01T10:00")
+
+
+def cmd_activity(a, api):
+    filtering = any([a.by, a.action, a.path, a.since])
+    scan = max(1, min(500, a.scan if a.scan else (500 if (filtering or a.summary) else a.limit)))      # 伺服器最多給最近 500 筆
+    raw = api.request("GET", "/drive/api/activity", {"limit": scan})["items"]
+    events = [_norm_event(r) for r in raw]
+    users = {x.strip() for x in a.by.split(",")} if a.by else None
+    acts = {x.strip() for x in a.action.split(",")} if a.action else None
+    prefix = show(rpath(a.path)) if a.path else None
+    since = _parse_since(a.since) if a.since else None
+
+    def ok(e):
+        if users and e["user"] not in users:
+            return False
+        if acts and e["action"] not in acts:
+            return False
+        if since and e["time"] < since:
+            return False
+        if prefix and not any(p and (p == prefix or p.startswith(prefix.rstrip("/") + "/")) for p in (e.get("path"), e.get("to"))):
+            return False
+        return True
+    matched = [e for e in events if ok(e)]
+    window = {"scanned": len(events), "matched": len(matched), **({"from": events[-1]["time_iso"], "to": events[0]["time_iso"]} if events else {}),
+              "note": "只看得到伺服器保留的最近 500 筆動態；更早的紀錄看不到"}
+    if a.summary:
+        by_user, by_action, by_ua = {}, {}, {}
+        for e in matched:
+            by_user[e["user"]] = by_user.get(e["user"], 0) + 1
+            by_action[e["action"]] = by_action.get(e["action"], 0) + 1
+            by_ua.setdefault(e["user"], {})
+            by_ua[e["user"]][e["action"]] = by_ua[e["user"]].get(e["action"], 0) + 1
+        summ = {**window, "by_user": by_user, "by_action": by_action, "by_user_action": by_ua}
+        emit({"summary": summ}, lambda: f"範圍 {window.get('from', '-')} ~ {window.get('to', '-')}，符合 {len(matched)} / {len(events)} 筆\n"
+              + "使用者：" + "、".join(f"{k} {v}" for k, v in sorted(by_user.items(), key=lambda x: -x[1])) + "\n"
+              + "動作：" + "、".join(f"{k} {v}" for k, v in sorted(by_action.items(), key=lambda x: -x[1])))
+        return
+    shown = matched[:a.limit]
+    emit({"count": len(shown), **{k: window[k] for k in ("scanned", "matched", "note")}, **({"from": window["from"], "to": window["to"]} if events else {}), "items": shown},
+         lambda: "\n".join(f"{fmt_time(e['time'])}  {e['user']:<8} {e['action']:<10} {e['path'] or ''}" + (f" → {e['to']}" if e.get("to") else "") for e in shown) or "沒有符合的動態")
+
+
+def cmd_snapshot(a, api):
+    if a.action == "ls":
+        d = api.request("GET", "/drive/api/snapshots")
+        items = d.get("items", [])
+        emit({"count": len(items), "items": items, "info": {k: v for k, v in d.items() if k != "items"}},
+             lambda: "\n".join(f"{it.get('id', '')}  {it.get('name', '')}  {it.get('note', '')}" for it in items) or "沒有快照")
+    else:
+        if not a.name:
+            raise CliError("usage", "要給快照一個名字：dragon snapshot create 名字")
+        if a.dry_run:
+            d = api.request("GET", "/drive/api/snapshots")
+            if any(str(it.get("name", "")).lower() == a.name.lower() for it in d.get("items", [])):
+                raise CliError("conflict", f"已經有同名的快照：{a.name}", code="exists", hint="換一個名字（名稱不分大小寫、不能重複）")
+            if len([it for it in d.get("items", []) if it.get("kind") == "manual"]) >= (d.get("max") or 10 ** 9):
+                raise CliError("conflict", f"快照已達 {d.get('max')} 個上限，請先刪除舊的", code="max", status=409)
+            if d.get("full"):
+                raise CliError("quota", "快照空間已滿，請先刪除舊的快照", code="full", status=507)
+            emit({"dry_run": True, "would_create": a.name, "count": d.get("count"), "max": d.get("max")}, f"（預演）建立快照「{a.name}」（目前 {d.get('count')} / 上限 {d.get('max')}）")
+            return
+        r = api.request("POST", "/drive/api/snapshots", json_body={"name": a.name, "note": a.note or ""})
+        emit({"snapshot": r.get("snapshot")}, f"已建立快照「{a.name}」")
+
+
+GUIDE = """# dragon CLI — AI／腳本使用指南
+
+## 基本
+- 一律加 `--json`（或設 DRAGON_JSON=1）：成功時 stdout 是「一行 JSON」，格式 {"ok":true, ...}；失敗時 stderr 是一行 JSON：
+  {"ok":false,"error":{"code":"...","message":"...","hint":"...","status":409,...}}，並以固定退出碼結束。
+- 從不互動、不會停下來問問題。危險操作需要明確旗標（見下）。
+- 雲端路徑一律從根目錄寫起，**開頭一定要有 /**（/bongo/data/a.jpg）；沒有開頭 / 會被拒絕（退出碼 2、error.code=path_not_absolute，do_you_mean 給出修正）；不接受 ..（雲端沒有「目前所在資料夾」）。
+- 遠端：預設連 https://dragon.bongo.men；--server URL 或 DRAGON_URL 可改。
+- 網站維護中會回退出碼 6、error.code=maintenance；維護期間管理者帳號（bongo）不受影響，其他帳號暫停使用。
+
+## 登入（非互動）
+- 設環境變數 DRAGON_USER、DRAGON_PASSWORD：指令遇到未登入會自動登入一次（登入狀態存在 ~/.config/dragon-cli/session.json，權限 600，有效 1 天，有在用自動延期）。
+- 自動登入失敗後 5 分鐘內不再重試（連錯 5 次會鎖住 IP 15 分鐘，所以請不要反覆猜密碼）。
+- 互動：`dragon login [--user NAME]`；密碼可用 --password-stdin。`dragon whoami` 確認目前身分；`dragon logout` 登出並清除本機的登入狀態。
+
+## 退出碼
+0 成功；1 其他錯誤；2 用法或輸入不合法；3 未登入／帳密錯；4 找不到；5 衝突（同名已存在）；6 網路／伺服器／維護中；7 空間不足或檔案太大；8 被拒絕（缺少 --yes 等）。
+
+## 指令
+讀取：ls [路徑] [-l]、tree [路徑] [--depth N] [--limit N（0＝不限）] [--dirs-only]（檔案很多時先用 --dirs-only 看結構）、stat 路徑、
+      read 路徑（別名 cat）[--max-bytes N] [--offset N] [--encoding 編碼]：只處理「能用文字編碼表達的文字」；--json 時內容在 content 欄位，
+        預設最多 256 KiB，truncated=true 時用 next_offset 接著讀；圖片等二進位回 code=binary_file，請改用 get；
+      search 關鍵字 [--regex] [--path]、info（用量）、
+      activity [--summary] [--by A,B] [--action upload,delete] [--path 路徑] [--since 1d] [--limit N] [--scan N]（只保留最近 500 筆；--scan＝先向伺服器取最近幾筆再過濾；先用 --summary 看概況）、trash ls、snapshot ls
+下載：get 路徑… [-o 目的] [--force] [--progress] [--continue]（資料夾會打包成 .zip；下載被中斷（含被殺掉）時，已收到的部分會留成 .<檔名>.<大小>-<修改時間>.dragon-part，不管那次有沒有加 --continue；--continue 只用於單一檔案：中斷後加上同樣的指令接著下載，遠端檔案被換過就自動從頭來）
+上傳：put 本機檔案… 雲端資料夾 [-r] [-p] [--replace | --auto-rename] [--keep-going] [--progress] [--jobs N] [--dry-run] [--no-zip] [--extract]（--jobs＝同時上傳幾個檔案，預設 1、最多 4，網頁是 2；逐檔上傳時（--no-zip 或單檔），雲端資料夾不存在會失敗，-p 連上層一起建；zip 模式（-r 預設）自動建立，不需要 -p；--progress 把進度寫到 stderr）
+  整個資料夾（-r）預設打成 zip 上傳：一份 zip 約 1 GB、一份一個請求，比逐檔快很多；伺服器解壓縮到雲端資料夾。規則：同名衝突整批拒絕（退出碼 5、code=exists，error 裡有 conflicts；送出任何東西之前就先檢查）、雲端資料夾與上層不存在會自動建立（不需要 -p）、不能搭配 --replace／--auto-rename；要逐檔覆蓋或改名，加 --no-zip（一個檔案一個請求）。--dry-run 用同一套檢查，失敗與真的執行一致。
+  put -r 不會上傳符號連結，一律略過並說明（人看的輸出在 stderr 印「注意：略過…」；--json 的結果有 skipped.symlinks）。空資料夾：zip 模式（預設）會一併建立（結果的 empty_dirs 是個數）；--no-zip 逐檔上傳沒辦法建立，會列在 skipped.empty_dirs。
+  put 部分失敗時（--keep-going 或中途失敗）：只輸出「一筆」結果——stderr 的 {"ok": false, "error": {code, message, uploaded, failed, not_run}}，stdout 沒有任何東西（不會出現 ok:true），退出碼非零（--keep-going 是 1、code=partial；沒加 --keep-going 就是第一個錯誤自己的退出碼）。uploaded＝已上傳（每項 local、remote、saved_as、bytes）、failed＝失敗（每項 local、error.code、error.message；zip 模式另有 part）、not_run＝因為前面失敗而沒執行的本機路徑。要補傳＝failed＋not_run。
+  put x.zip… 雲端資料夾 --extract：把現成的 .zip（可以多份，一份一份上傳） 上傳並解壓縮到雲端資料夾（同樣的規則）。zip 只收「不壓縮」與 deflate，拒絕有密碼、符號連結、路徑穿越（../）、重複路徑。送出任何東西之前會先檢查：每份 zip 與雲端、以及 zip 與 zip 之間的同名（整批拒絕）；檢查之後才發生的失敗（別人同時寫入、網路中斷）才會出現「前面幾份已完成」，這時 error 的 uploaded／failed／not_run（zip 的本機路徑）和 put 其他情況同一個格式。尚未有「接著傳」的功能。
+  下載資料夾（get）加 --unzip：下載後直接解開（成功後刪掉 zip）；本機已有同名資料夾要加 --force（合併，同名檔案被覆蓋）。伺服器的 zip 最上層就是雲端資料夾本身的名字，所以解壓位置＝「-o 所在的資料夾」＋「雲端資料夾名」，**不是** -o 的檔名：get /data/bundle --unzip -o ./out/chosen.zip 會暫存為 ./out/chosen.zip，最後解壓到 ./out/bundle/。下載之前就先檢查 ./out/bundle/ 是否已存在（已存在且沒加 --force → 退出碼 5、code=exists、conflicts 列出路徑，完全不會開始下載）；解壓前再依 zip 內的實際路徑確認一次（涵蓋下載期間新建的情況）。
+  上傳資料夾的目的目錄規則（兩種模式不同）：預設 zip 模式會自動建立雲端目的目錄及其上層，不需要 -p；加 --no-zip 逐檔上傳時，雲端目的目錄不存在才需要 -p（沒加會退出碼 4、code=parent_not_found）。
+      write 路徑 (--text 內容 | - | --stdin) [--replace | --auto-rename]（`-` 就是 --stdin 的簡寫）（只寫文字、最多 1 MiB；預設存成 utf-8，可用 --encoding；二進位或大檔用 put）
+整理：mkdir 路徑 [-p]、mv 來源… 目的資料夾 [--auto-rename]、rename 路徑 新名字、
+      cp 來源… 目的資料夾 [-r] [--replace | --auto-rename]（雲端內複製：伺服器用硬連結，不佔空間、瞬間完成，改複本不影響原檔；資料夾要加 -r）
+刪除：rm 路徑… [--ignore-missing]  → 只是移到垃圾桶，7 天內可 `trash restore ID` 還原
+      trash restore ID… [--to rebuild|root] [--auto-rename]（原資料夾已不存在：--to rebuild 重建原路徑、--to root 放到根目錄的「已還原」；原位置有同名項目：--auto-rename）
+      trash purge (ID… | --all) --yes   → 永久刪除，無法復原，必須加 --yes（想先看會刪什麼：加 --dry-run，預演不需要 --yes）
+快照：snapshot create 名字 [--note 備註]（整個 drive 回溯需要全員同意，CLI 不提供）
+所有會改動資料的指令都支援 --dry-run（只預演、不動資料）：put、write、mkdir、mv、cp、rename、rm、trash restore／purge、snapshot create。預演會盡量模擬真的執行會遇到的錯誤（同名衝突、目標或上層不存在、名稱重複、資料夾搬進自己裡面…），用同樣的 error.code 與退出碼失敗；它預測不到「執行當下才發生」的事（別人剛好同時寫入、空間不足、網路或伺服器臨時錯誤）。
+
+## 建議流程
+1. `dragon --json whoami` 確認登入；2. `dragon --json ls /` 看結構；3. 改動前先 `--dry-run`；4. 看退出碼與 error.code 決定下一步
+   （例如 code=exists → 換名字或加 --auto-rename；code=not_found → 重新 ls 確認路徑）。
+
+## 文字與二進位的分界
+read（cat）／write 只處理「能用文字編碼表達的文字」（筆記、設定、清單、標註 .txt…；預設 utf-8，其他編碼用 --encoding）。圖片、影片、壓縮檔、模型檔一律用 get／put。
+想「看」雲端的圖片：`dragon get /路徑/a.jpg -o /tmp/` 下載後，用你自己的圖片檢視工具開。
+
+## 限制
+單檔 2 GB、雲端總量 40 GB；檔名不可含 / \\ : * ? " < > |；資料夾空的不會被 `put -r` 建立。
+"""
+
+
+def cmd_guide(a, api):
+    if Ctx.json:
+        print(json.dumps({"ok": True, "guide": GUIDE, "exit_codes": EXIT, "version": VERSION}, ensure_ascii=False))
+    else:
+        print(GUIDE)
+
+
+# ───────────────────────── 參數解析 ─────────────────────────
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise CliError("usage", message, hint=f"`{self.prog} --help` 看用法；`dragon guide` 看完整指南")
+
+
+def extract_globals(argv):
+    """全域旗標可以放在任何位置：--json、-q/--quiet、--server X、--user X、--timeout N。"""
+    out, i = [], 0
+    while i < len(argv):
+        t = argv[i]
+        if t == "--json":
+            Ctx.json = True
+        elif t in ("-q", "--quiet"):
+            Ctx.quiet = True
+        elif t in ("--server", "--user", "--timeout") and i + 1 < len(argv):
+            v = argv[i + 1]
+            if t == "--server":
+                Ctx.server = v
+            elif t == "--user":
+                Ctx.user = v
+            else:
+                try:
+                    Ctx.timeout = float(v)
+                except ValueError:
+                    raise CliError("usage", "--timeout 要是數字（秒）")
+            i += 1
+        elif t.startswith(("--server=", "--user=", "--timeout=")):
+            k, _, v = t.partition("=")
+            extract_globals([k, v])
+        else:
+            out.append(t)
+        i += 1
+    return out
+
+
+def build():
+    p = Parser(prog="dragon", formatter_class=argparse.RawDescriptionHelpFormatter,
+               description="Dragon Cloud 雲端硬碟命令列工具（遠端操作 https://dragon.bongo.men）。給 AI／腳本用請加 --json，並先看 `dragon guide`。",
+               epilog="""全域旗標（任何位置都可以）：
+  --json            輸出 JSON（也可設 DRAGON_JSON=1）；錯誤輸出到 stderr 也是 JSON
+  --server URL      伺服器（預設 https://dragon.bongo.men，或 DRAGON_URL）
+  --user NAME       帳號（或 DRAGON_USER）；密碼用 DRAGON_PASSWORD 或 `login --password-stdin`
+  -q, --quiet       只輸出必要內容
+  --timeout SEC     每次連線逾時（預設 60）
+
+退出碼：0 成功 1 其他 2 用法 3 未登入 4 找不到 5 衝突 6 網路/伺服器 7 空間 8 被拒絕
+
+範例：
+  dragon login                          登入（之後一天內不用再登入）
+  dragon ls /bongo -l                   列出內容
+  dragon put -r ./photos /bongo/raw     上傳整個資料夾
+  dragon get /bongo/raw/a.jpg -o .      下載
+  dragon --json search "*.png"          給 AI 看的 JSON 結果""")
+    p.add_argument("--version", action="version", version=f"dragon {VERSION}")
+    sub = p.add_subparsers(dest="cmd", metavar="指令", parser_class=Parser)
+
+    def add(name, fn, help, ex=None, aliases=()):
+        s = sub.add_parser(name, aliases=list(aliases), help=help, description=help, epilog=("範例：\n  " + "\n  ".join(ex)) if ex else None, formatter_class=argparse.RawDescriptionHelpFormatter)
+        s.set_defaults(fn=fn)
+        return s
+
+    s = add("login", cmd_login, "登入（密碼用 DRAGON_PASSWORD、--password-stdin 或互動輸入）", ["echo $PW | dragon login --user bongo --password-stdin"])
+    s.add_argument("--user", dest="user", default=None)
+    s.add_argument("--password-stdin", action="store_true", help="從標準輸入讀密碼")
+    add("logout", cmd_logout, "登出並清除本機登入狀態")
+    add("whoami", cmd_whoami, "目前登入的是誰（也用來確認登入還有效）")
+    add("info", cmd_info, "空間用量、垃圾桶、快照概況")
+    s = add("ls", cmd_ls, "列出資料夾內容", ["dragon ls /bongo -l", "dragon --json ls /"])
+    s.add_argument("path", nargs="?", default="/")
+    s.add_argument("-l", "--long", action="store_true", help="顯示大小、時間、上傳者")
+    s = add("tree", cmd_tree, "遞迴列出（預設 3 層、最多 500 項；檔案很多時用 --dirs-only 看結構）", ["dragon tree /bongo --depth 2", "dragon --json tree / --dirs-only --depth 4", "dragon tree /bongo --limit 0"])
+    s.add_argument("path", nargs="?", default="/")
+    s.add_argument("--depth", type=int, default=3)
+    s.add_argument("--limit", type=int, default=500, help="最多列幾項（預設 500；0＝不限，上限 10 萬）")
+    s.add_argument("--dirs-only", action="store_true", help="只列資料夾，並附每個資料夾的直接檔案數 files、資料夾數 dirs（看全貌最快）")
+    s = add("stat", cmd_stat, "看一個檔案或資料夾的資訊")
+    s.add_argument("path")
+    s = add("read", cmd_read, "讀一個文字檔（別名 cat）：只處理能用文字編碼表達的文字；圖片等二進位請用 get。--json 時內容在 content 欄位，預設最多 256 KiB",
+            ["dragon --json read /bongo/notes.txt", "dragon cat /bongo/big.log --offset 262144", "dragon read /bongo/舊檔.txt --encoding big5"], aliases=["cat"])
+    s.add_argument("path")
+    s.add_argument("--max-bytes", type=int, default=262144, help="最多讀多少 bytes（預設 262144）")
+    s.add_argument("--offset", type=int, default=0, help="從第幾個 byte 開始讀（接續上次的 next_offset）")
+    s.add_argument("--encoding", default="utf-8", help="檔案的文字編碼（預設 utf-8；也可以 big5、gbk、utf-16…）")
+    s = add("get", cmd_get, "下載檔案；資料夾會打包成 .zip", ["dragon get /bongo/a.jpg -o ./a.jpg", "dragon get /bongo/raw -o ./backup", "dragon get /bongo/raw --unzip -o ./out/chosen.zip   # 暫存 ./out/chosen.zip，解壓到 ./out/raw/"])
+    s.add_argument("paths", nargs="+")
+    s.add_argument("-o", "--output", help="目的檔名或資料夾")
+    s.add_argument("--force", action="store_true", help="本機已有同名檔案時覆蓋")
+    s.add_argument("--progress", action="store_true", help="把下載進度寫到 stderr（不影響 stdout 的 JSON）")
+    s.add_argument("--continue", dest="cont", action="store_true", help="續傳：上次沒下載完的單一檔案接著下載（資料夾 zip 不支援）")
+    s.add_argument("--unzip", action="store_true", help="資料夾下載後直接解開（成功後刪掉 zip）。解壓位置＝-o 所在的資料夾＋雲端資料夾名，不是 -o 的檔名；下載前先檢查，已存在且沒加 --force 就退出碼 5、不下載")
+    s = add("put", cmd_put, "上傳檔案或資料夾（最後一個參數是雲端資料夾；-r 資料夾會打成 zip 一份一個請求）", ["dragon put a.jpg b.jpg /bongo/raw", "dragon put -r ./photos /bongo/raw --auto-rename", "dragon put --jobs 2 -r ./photos /bongo/raw", "dragon put --dry-run -r ./photos /bongo/raw", "dragon put pack.zip /bongo/raw --extract", "dragon put -r ./photos /bongo/raw --no-zip --auto-rename -p"])
+    s.epilog = s.epilog + "\n\n資料夾的目的目錄規則：預設 zip 模式會自動建立雲端目的目錄及其上層（不需要 -p）；--no-zip 逐檔上傳時，目的目錄不存在才需要 -p。"
+    s.formatter_class = argparse.RawDescriptionHelpFormatter
+    s.add_argument("paths", nargs="+")
+    s.add_argument("-r", "--recursive", action="store_true", help="上傳資料夾")
+    s.add_argument("--replace", action="store_true", help="同名檔案直接覆蓋")
+    s.add_argument("--auto-rename", action="store_true", help="同名就自動改名（a (1).jpg）")
+    s.add_argument("-p", "--parents", action="store_true", help="雲端資料夾不存在就連上層一起建立")
+    s.add_argument("--keep-going", action="store_true", help="某個檔案失敗也繼續，最後一起回報")
+    s.add_argument("--progress", action="store_true", help="把上傳進度寫到 stderr（不影響 stdout 的 JSON）")
+    s.add_argument("--jobs", type=int, default=1, help=f"同時上傳幾個檔案（預設 1，最多 {MAX_JOBS}；網頁是 2）。結果仍照原本順序回報")
+    s.add_argument("--dry-run", action="store_true", help="只列出會上傳什麼，不動資料")
+    s.add_argument("--no-zip", action="store_true", help="-r 上傳資料夾時改成一個檔案一個請求（預設是打成 zip、一份一個請求，同名整批拒絕、缺的資料夾自動建立）")
+    s.add_argument("--extract", action="store_true", help="把本機的 .zip 上傳並解壓縮到雲端資料夾（同名整批拒絕、缺的資料夾自動建立）")
+    s = add("write", cmd_write, "直接寫入一個「文字檔」（只限文字、最多 1 MiB；二進位請用 put）", ["dragon write /bongo/notes.txt --text 'hello'", "echo hi | dragon write /bongo/n.txt - --replace"])
+    s.add_argument("path")
+    s.add_argument("content", nargs="?", default=None, help="只接受 -（＝從標準輸入讀）")
+    s.add_argument("--text")
+    s.add_argument("--stdin", action="store_true")
+    s.add_argument("-p", "--parents", action="store_true", help="雲端資料夾不存在就連上層一起建立")
+    s.add_argument("--encoding", default="utf-8", help="存成什麼文字編碼（預設 utf-8；輸入內容一律當 Unicode 文字）")
+    s.add_argument("--replace", action="store_true")
+    s.add_argument("--auto-rename", action="store_true")
+    s.add_argument("--dry-run", action="store_true")
+    s = add("mkdir", cmd_mkdir, "建立資料夾", ["dragon mkdir -p /bongo/a/b/c"])
+    s.add_argument("path")
+    s.add_argument("-p", "--parents", action="store_true", help="連上層一起建立；已存在不算錯")
+    s.add_argument("--dry-run", action="store_true", help="只預演：列出會建立哪些，不建立")
+    s = add("mv", cmd_mv, "把項目搬進另一個資料夾（改名請用 rename）", ["dragon mv /bongo/a.jpg /bongo/b.jpg /bongo/done"])
+    s.add_argument("paths", nargs="+")
+    s.add_argument("--auto-rename", action="store_true", help="目的已有同名時自動改名")
+    s.add_argument("--dry-run", action="store_true")
+    s = add("cp", cmd_cp, "雲端內複製（硬連結：不佔空間、瞬間完成；改複本不影響原檔）", ["dragon cp /bongo/a.jpg /bongo/backup", "dragon cp -r /bongo/raw /bongo/backup --auto-rename", "dragon cp --dry-run -r /bongo/raw /tmp"])
+    s.add_argument("paths", nargs="+")
+    s.add_argument("-r", "--recursive", action="store_true", help="複製資料夾（連同底下全部）")
+    s.add_argument("--replace", action="store_true", help="同名檔案直接換成來源（資料夾同名會合併）")
+    s.add_argument("--auto-rename", action="store_true", help="同名就自動改名（a (1).jpg）")
+    s.add_argument("--dry-run", action="store_true")
+    s = add("rename", cmd_rename, "改名（只改名稱，不搬位置）", ["dragon rename /bongo/a.jpg b.jpg"])
+    s.add_argument("path")
+    s.add_argument("name")
+    s.add_argument("--dry-run", action="store_true")
+    s = add("rm", cmd_rm, "刪除：移到垃圾桶（7 天內可還原）", ["dragon rm /bongo/old.jpg", "dragon rm --dry-run /bongo/old"])
+    s.add_argument("paths", nargs="+")
+    s.add_argument("--ignore-missing", action="store_true", help="路徑不存在就略過，不當成錯誤")
+    s.add_argument("--dry-run", action="store_true")
+    s = add("trash", cmd_trash, "垃圾桶：ls／restore／purge", ["dragon trash ls", "dragon trash restore 0001234567-ab12cd34", "dragon trash purge --all --yes"])
+    s.add_argument("action", choices=["ls", "restore", "purge"])
+    s.add_argument("ids", nargs="*")
+    s.add_argument("--to", choices=["rebuild", "root"], help="原資料夾已不存在時：rebuild 重建原路徑、root 放到根目錄的「已還原」")
+    s.add_argument("--auto-rename", action="store_true", help="原位置有同名時自動改名／合併")
+    s.add_argument("--all", action="store_true", help="purge：全部")
+    s.add_argument("--yes", action="store_true", help="purge：確認永久刪除（無法復原）")
+    s.add_argument("--dry-run", action="store_true", help="restore／purge：只預演，列出會還原或永久刪除什麼（purge 預演不需要 --yes）")
+    s = add("search", cmd_search, "依名稱搜尋整個 drive", ["dragon search png", "dragon search '\\.(jpg|png)$' --regex"])
+    s.add_argument("query")
+    s.add_argument("--regex", action="store_true")
+    s.add_argument("--path", action="store_true", help="比對整條路徑（預設只比對檔名）")
+    s = add("activity", cmd_activity, "最近動態（伺服器只保留最近 500 筆；可過濾、可只看概況）",
+            ["dragon activity --summary", "dragon activity --by someone --action upload,delete --since 1d", "dragon --json activity --path /bongo/raw --limit 50"])
+    s.add_argument("--limit", type=int, default=30, help="最多顯示幾筆（預設 30）")
+    s.add_argument("--by", help="只看這些人做的（逗號分隔；注意 --user 是登入帳號，不是過濾）")
+    s.add_argument("--action", help="只看這些動作（逗號分隔，例如 upload,delete,move,rename,mkdir,restore）")
+    s.add_argument("--path", help="只看這個路徑（含底下）的動態")
+    s.add_argument("--since", help="只看這之後的：30m、2h、1d，或 2026-12-01、2026-12-01T10:00")
+    s.add_argument("--summary", action="store_true", help="只給概況（誰、做了什麼動作各幾次、時間範圍），不列路徑")
+    s.add_argument("--scan", type=int, default=0, help="先向伺服器取最近幾筆再過濾（預設：有過濾或 --summary 時取 500）")
+    s = add("snapshot", cmd_snapshot, "快照：ls／create（整個 drive 回溯需要全員同意，CLI 不提供）", ["dragon snapshot create before-cleanup --note '整理前'"])
+    s.add_argument("action", choices=["ls", "create"])
+    s.add_argument("name", nargs="?")
+    s.add_argument("--note")
+    s.add_argument("--dry-run", action="store_true", help="create：只預演，檢查名稱有沒有重複")
+    add("guide", cmd_guide, "AI／腳本使用指南（JSON 格式、退出碼、建議流程）")
+    return p
+
+
+def report(e):
+    if Ctx.json:
+        print(json.dumps({"ok": False, "error": {"code": e.code, "message": e.message, **({"hint": e.hint} if e.hint else {}),
+                                                  **({"status": e.status} if e.status else {}), **e.extra}}, ensure_ascii=False), file=sys.stderr)
+    else:
+        print(f"錯誤：{e.message}", file=sys.stderr)
+        if e.extra.get("conflicts"):
+            print("  衝突：" + "、".join(e.extra["conflicts"][:5]), file=sys.stderr)
+        if e.hint:
+            print(f"提示：{e.hint}", file=sys.stderr)
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    Ctx.server = os.environ.get("DRAGON_URL", DEFAULT_URL)
+    Ctx.json = os.environ.get("DRAGON_JSON", "") not in ("", "0", "false")
+    try:
+        argv = extract_globals(argv)
+        args = build().parse_args(argv)
+        if not getattr(args, "fn", None):
+            build().print_help()
+            return EXIT["usage"]
+        if args.cmd == "login" and getattr(args, "user", None):
+            Ctx.user = Ctx.user or args.user
+        Ctx.cmd = getattr(args, "cmd", "") or ""
+        args.fn(args, Api())
+        return 0
+    except CliError as e:
+        report(e)
+        return e.exit_code
+    except BrokenPipeError:
+        try:
+            sys.stdout.close()
+        except OSError:
+            pass
+        return 0
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

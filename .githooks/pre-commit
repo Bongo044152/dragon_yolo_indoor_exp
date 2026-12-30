@@ -1,0 +1,3 @@
+#!/bin/sh
+# 有錯誤，或引用的內容改過還沒確認、總覽沒更新，就擋下 commit
+exec python "$(git rev-parse --show-toplevel)/tools/check.py" --hook

@@ -1,0 +1,11 @@
+---
+title: 展示用
+status: 參考
+dataset: DS-gz2
+parent: M-hb_s3
+change: 訓練圖加入考題影片、L 系列與壓短的圖
+weights: weights/lz_s4.pt
+evidence: E-23, E-27
+---
+## 結論
+使用者盲測最喜歡，17 段片段零漏抓。但它練過考題，考題分數不能拿來和別人比。

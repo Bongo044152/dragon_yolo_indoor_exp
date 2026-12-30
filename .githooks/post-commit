@@ -1,0 +1,3 @@
+#!/bin/sh
+# commit 成功後清空確認清單，下次重新確認
+: > "$(git rev-parse --show-toplevel)/confirmed.txt"

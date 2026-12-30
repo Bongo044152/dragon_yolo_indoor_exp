@@ -1,0 +1,9 @@
+.env
+/tmp/
+/confirmed.txt
+/pods.json
+/migrate_raw/
+/tool.zip
+__pycache__/
+*.pt
+.claude/settings.local.json
