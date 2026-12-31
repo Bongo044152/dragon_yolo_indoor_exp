@@ -1,3 +1,4 @@
 #!/bin/sh
 # 掃遠端還沒有的所有 commit，包含後來刪掉的檔案
-exec python "$(git rev-parse --show-toplevel)/tools/scan.py" --push "$1"
+py="$(command -v python || command -v python3)"  # 有些系統只有 python3
+exec "$py" "$(git rev-parse --show-toplevel)/tools/scan.py" --push "$1"

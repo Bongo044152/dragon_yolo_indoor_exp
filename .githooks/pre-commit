@@ -1,4 +1,5 @@
 #!/bin/sh
 # 有錯誤、引用的內容改過還沒確認、總覽沒更新，或有金鑰、姓名、照片，就擋下 commit
+py="$(command -v python || command -v python3)"  # 有些系統只有 python3
 top="$(git rev-parse --show-toplevel)"
-python "$top/tools/scan.py" --commit && exec python "$top/tools/check.py" --hook
+"$py" "$top/tools/scan.py" --commit && exec "$py" "$top/tools/check.py" --hook

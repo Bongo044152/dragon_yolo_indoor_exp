@@ -55,6 +55,7 @@ hook 會自動擋下這些：
 |---|---|
 | commit | 金鑰、密碼、姓名、信箱、照片、影片、權重 |
 | commit | 引用的結論改過但沒重新確認、改動舊的 val 資料、總覽沒更新、看不出是哪台電腦的寫法 |
+| commit | 不能重現卻沒寫「缺什麼」、程式寫死某台電腦的路徑 |
 | push | 遠端還沒有的整段歷史再掃一次，後來刪掉的檔案也算 |
 
 被擋時不要用 `--no-verify` 跳過，把訊息貼給 AI 處理。選手姓名可以寫在根目錄的 `names.txt`（一行一個，不進 git），hook 就會多擋這些名字；沒有這個檔，只擋得到檔名含中文的影片與照片。
@@ -63,11 +64,13 @@ hook 會自動擋下這些：
 | 名詞 | 意思 |
 |---|---|
 | Bongo | 專案負責人。紀錄裡的決定，沒特別寫就是 Bongo 做的 |
-| Bongo 的電腦 | 2026-12 底以前做實驗的 Linux 電腦，舊腳本裡的 `/home/bongo/` 就是它。有些舊權重與成績沒搬出來 |
+| Bongo 的電腦 | 2026-12 底以前做實驗的 Linux 電腦。有些原始影片、舊權重與成績還在裡面，沒拿出來 |
 | Bongo 的筆電 | 2026-12-30 起整理這個 repo 的 Windows 筆電 |
-| 租用機 | 按時計費租來的 GPU 主機，用完會刪，用 `tools/pod.py` 操作 |
+| `yolo_exp` | Bongo 筆電上的舊工作區。權重已上傳 Hugging Face，圖與影片沒有。紀錄寫到它，就是要請 Bongo 拿 |
+| 租用機 | Bongo 自己租來做實驗的 GPU 主機，`tools/pod.py` 是給這種用法的。其他人不一定需要 |
+| missing、缺什麼 | 照現在的 repo 跑不起來、看不懂或無法重現。每筆都寫了原因和怎麼補 |
 | 資料區 | 放圖、影片、權重的資料夾，不進 git |
-| Dragon Cloud | 組內私有雲端硬碟，路徑開頭是 `/bongo/` |
+| Dragon Cloud | 組內私有雲端硬碟 |
 | 學長姊的方法 | 這個專案之前的做法：先框出槳，再用亮度選線（E-01） |
 | 考題、val | 固定拿來評分的 702 張圖，不進訓練 |
 | 回槳 | 槳出水後往前擺的動作，速度最快、最容易抓錯 |
@@ -108,6 +111,11 @@ python tools/run.py train E-xx --dry                       只印每組幾張、
 python tools/run.py train E-xx                             練好的權重自動命名
 python tools/run.py val E-xx                               沒考過的模型會先考
 ```
+在哪裡訓練由你決定：自己的電腦、Colab、租 GPU 都可以，只要照 `experiment.toml` 跑、把成績收回 `records/`。
+- 顯存 8 GB 加 `--batch 8`。
+- 用 ssh 連得到的主機可以用 `tools/pod.py` 上傳、執行、抓結果。
+- Colab 的步驟還沒驗證過。用 Colab 的人請把可行的步驟補在這裡。
+
 4. 把結論寫回 README，更新對應的決策，跑 `python tools/overview.py`。
 
 ## 其他
@@ -117,4 +125,4 @@ python tools/check.py                                      檢查紀錄（commit
 python tools/scan.py                                       掃整個歷史有沒有金鑰、姓名（commit、push 時會自動跑）
 python tools/data.py recipe DS-xx                          由配方產生資料集清單
 ```
-資料夾用途與寫紀錄的規則在 [CLAUDE.md](CLAUDE.md)，人和 AI 都照這份。
+寫紀錄的規則在 [CLAUDE.md](CLAUDE.md)，人和 AI 都照這份。

@@ -39,14 +39,18 @@ def build(recs: dict[str, R.Record]) -> str:
     out += ["", "## 決策", ""]
     for topic in dict.fromkeys(r.topic for r in D):
         out += [f"### {topic}", "", *table(("決策", "狀態", "原因", "依據", "其他"), [(link(r.id, True), r.status, r.reason, links(r.evidence) or r.basis, "" if r.untested == "不適用" else f"沒測：{r.untested}") for r in D if r.topic == topic])]
-    out += ["## 模型演進", "", *table(("模型", "狀態", "前一版", "改了什麼", "資料集", "依據"),
+    out += ["## 模型演進", "", "2026-12-31 以前寫的「失敗」張數多半是舊定義，現在叫「大錯」，見 " + link("D-22") + "。現在的成績跑 `python tools/run.py val`。", "", *table(("模型", "狀態", "前一版", "改了什麼", "資料集", "依據"),
             [(link(r.id, True), r.status, links(r.parent) or "—", r.change, links(r.dataset), links(r.evidence)) for r in M])]
     used = lambda s: "、".join(link(m.id) for m in M if s.id in R.REF.findall(m.dataset))
     out += ["## 資料集演進", "", *table(("資料集", "狀態", "張數", "前一版", "改了什麼", "效果", "依據", "用它練的模型"),
             [(link(r.id, True), r.status, r.count, links(r.parent) or "—", r.change, r.effect or "—", links(r.evidence) or "—", used(r) or "—") for r in S])]
-    gaps = [r for r in (*kind("E"), *S) if r.missing or r.status in ("不明", "進行中", "沒做完")]
-    out += ["## 不完整的實驗與資料集", "", "結論不明、沒做完，或缺權重、成績、清單的。缺什麼寫在各筆紀錄開頭的 `missing:`。", "",
-            *table(("紀錄", "狀態", "缺什麼"), [(link(r.id, True), r.status, r.missing or "—") for r in gaps])]
+    E = kind("E")
+    gaps = [r for r in (*E, *S, *M) if r.missing]
+    out += ["## 缺東西的紀錄", "", "照現在的 repo 跑不起來或無法重現的都列在這裡，結論仍然有效。原因寫在各筆的「缺什麼」。", "",
+            f"{len(E)} 個實驗裡，{sum(not r.missing for r in E)} 個不缺東西。", "",
+            *table(("紀錄", "狀態", "缺什麼", "怎麼補"), [(link(r.id, True), r.status, r.missing, R.gap(r)[1]) for r in gaps])]
+    out += ["## 結論還不確定的實驗", "", *table(("實驗", "狀態", "結論"),
+            [(link(r.id, True), r.status, r.key) for r in E if r.status in ("不明", "進行中", "沒做完")])]
     return "\n".join(out)
 
 

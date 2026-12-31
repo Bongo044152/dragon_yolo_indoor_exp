@@ -17,7 +17,7 @@ RULES = {
     "金鑰": re.compile(r"hf_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|AKIA[A-Z0-9]{16}|rpa_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY"),
     "信箱": re.compile(r"[\w.+-]+@(?!anthropic\.com)[\w-]+\.(?:com|net|org|edu|tw|io)\b"),
     "session 連結": re.compile(r"claude\.ai/(?:code|chat|share)"),
-    "檔名含中文的影片或照片（可能是姓名）": re.compile(r"(?<![一-鿿])(?!影片\.)[一-鿿][^\s/\\\"'`，、。；：（）「」|<>*]*\.(?:mp4|mov|avi|jpe?g|png|heic)", re.I),
+    "檔名含中文的影片或照片（可能是姓名）": re.compile(r"(?<![一-鿿])(?!(?:影片|輸出)\.)[一-鿿][^\s/\\\"'`，、。；：（）「」|<>*]*\.(?:mp4|mov|avi|jpe?g|png|heic)", re.I),
 }
 
 

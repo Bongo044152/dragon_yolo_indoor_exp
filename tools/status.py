@@ -31,7 +31,7 @@ def status() -> None:
             print(f"⚠ 失聯  {x['id']}  登記程式已關掉，但 PID {x['pid']} 可能還在跑{'、占用 GPU' if x['gpu'] else ''}")
     print("資源")
     print("".join(f"  {g}\n" for g in gpu_state()), end="")
-    print(f"  資料區磁碟剩 {shutil.disk_usage(DATA).free / 1e9:.0f} GB")
+    print(f"  資料區磁碟剩 {shutil.disk_usage(DATA).free / 1e9:.0f} GB" if DATA.exists() else f"  還沒有資料區 {DATA}，先跑 python tools/data.py pull")
     past = [x for x in xs if x["state"] not in ("執行中", "失聯")][-5:]
     if past:
         print("最近結束")
