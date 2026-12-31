@@ -8,7 +8,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from project import ROOT, git, utf8
+from project import CONFIG, ROOT, git, utf8
 
 NAMES = ROOT / "names.txt"
 LIMIT = 20_000_000  # 單檔上限
@@ -22,12 +22,13 @@ RULES = {
 
 
 def private() -> dict[str, list[str]]:
-    """只存在這台電腦的字：.env 的密碼與 token、names.txt 的姓名。"""
+    """只存在這台電腦的字：.env 的密碼與 token、names.txt 的姓名、不公開的 Hugging Face 帳號名。"""
     env = ROOT / ".env"
     pairs = [x.split("=", 1) for x in env.read_text(encoding="utf-8").splitlines() if "=" in x and not x.startswith("#")] if env.exists() else []
     secret = [v.strip().strip("\"'") for k, v in pairs if re.search("PASS|TOKEN|KEY|SECRET", k.upper())]
     names = NAMES.read_text(encoding="utf-8-sig").split() if NAMES.exists() else []
-    return {".env 裡的密碼或 token": [v for v in secret if len(v) >= 6], "姓名": [n for n in names if len(n) >= 2]}
+    return {".env 裡的密碼或 token": [v for v in secret if len(v) >= 6], "姓名": [n for n in names if len(n) >= 2],
+            "Hugging Face 帳號名": [CONFIG["hf_owner"]] if CONFIG.get("hf_owner") else []}
 
 
 def run(*args: str) -> bytes:

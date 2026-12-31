@@ -19,6 +19,7 @@ git config core.hooksPath .githooks
 ```toml
 data = "../dragon_boat_data"      # 資料區：圖、影片、權重放這裡，不在 git 裡
 python = "C:/.../python.exe"      # 裝了 torch 的 Python
+hf_owner = "..."                 # Hugging Face 帳號名，向 Bongo 拿。不要寫進會進 git 的檔案
 ```
 4. 請 Bongo 開 Hugging Face 兩個私有 repo 的權限，用自己的帳號產生 token，在根目錄新增 `.env`：
 ```

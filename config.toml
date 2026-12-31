@@ -1,6 +1,6 @@
 # 預設值。自己電腦不同的寫在 config.local.toml（不進 git），同名的會蓋過這裡
 data = "../dragon_boat_data"                                         # 資料區，相對於本檔案
 python = "python"                                                      # 有 torch、ultralytics 的 Python
-hf_repo = "dragonboat-dataset"                           # 圖包放這裡（私有），見 tools/data.py
-hf_weights = "dragonboat-weights"                        # 模型權重放這裡（私有），見 tools/weights.py
+hf_repo = "dragonboat-dataset"                           # 圖包放這個 Hugging Face repo（私有）。帳號名寫在 config.local.toml 的 hf_owner，見 tools/data.py
+hf_weights = "dragonboat-weights"                        # 模型權重放這裡（私有），帳號同上，見 tools/weights.py
 pod_dir = "/workspace"                                                 # 用 tools/pod.py 時，遠端主機上放專案的資料夾

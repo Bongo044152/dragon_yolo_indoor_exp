@@ -15,6 +15,13 @@ if (LOCAL := ROOT / "config.local.toml").exists():
 DATA = (ROOT / CONFIG["data"]).resolve()  # 資料區
 
 
+def hf(key: str) -> str:
+    """Hugging Face repo 的完整名稱。key 是 hf_repo 或 hf_weights。帳號名不公開，所以只放 config.local.toml。"""
+    if not CONFIG.get("hf_owner"):
+        sys.exit('config.local.toml 沒有 hf_owner。向 Bongo 拿 Hugging Face 帳號名，加一行 hf_owner = "帳號名"')
+    return f"{CONFIG['hf_owner']}/{CONFIG[key]}"
+
+
 def utf8() -> None:
     """讓終端機正確顯示中文。"""
     for s in (sys.stdout, sys.stderr):

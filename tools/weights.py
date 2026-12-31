@@ -6,19 +6,19 @@
   python tools/weights.py pull [模型...]   下載本機沒有的，核對雜湊；不寫模型就是全部
 
 說明的文字在 records/card-weights.md（人寫），成績表由 names.csv 與 records/val/ 產生。
-新模型要先登記到 names.csv（名稱、SHA256）才能上傳。token 放 .env 的 HF_TOKEN，repo 名稱在 config.toml 的 hf_weights。"""
+新模型要先登記到 names.csv（名稱、SHA256）才能上傳。token 放 .env 的 HF_TOKEN，repo 名稱在 config.toml 的 hf_weights，帳號名在 config.local.toml 的 hf_owner。"""
 import os
 import re
 import sys
 from pathlib import Path
 
 from data import sha, token
-from project import CONFIG, DATA, ROOT, utf8
+from project import DATA, ROOT, hf, utf8
 
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 from utils import models  # noqa: E402
 
-REPO, HERE = CONFIG["hf_weights"], DATA / "weights"
+REPO, HERE = hf("hf_weights"), DATA / "weights"
 
 
 def book() -> dict[str, str]:
@@ -58,7 +58,7 @@ def card() -> str:
             k = re.sub(r"_s\d+(e\d+)?$", "", n), seen[n]["輸入"] or "三幀灰階"
             other[k] = other.get(k, 0) + 1
     text = (ROOT / "records/card-weights.md").read_text(encoding="utf-8")
-    fill = {"repo": REPO, "dataset": CONFIG["hf_repo"], "count": str(val.size(V.ALL)), "version": str(val.version),
+    fill = {"repo": REPO, "dataset": hf("hf_repo"), "count": str(val.size(V.ALL)), "version": str(val.version),
             "versions": table([n for n in done if n[0] == "v"]), "experiments": table([n for n in done if n[0] != "v"]),
             "others": V.grid(["模型", "輸入", "檔案數"], [[f"`{g}`", k, str(c)] for (g, k), c in other.items()])}
     for k, v in fill.items():

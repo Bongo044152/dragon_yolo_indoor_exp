@@ -8,7 +8,7 @@
   python tools/data.py pull [圖包...]     下載 index.csv 記的那一版，核對雜湊後解壓，並產生標註
   python tools/data.py card [--push]      產生 repo 首頁的說明 tmp/card-dataset.md；加 --push 才上傳。文字在 records/card-dataset.md
 
-圖包：human、auto、still、short、exam。token 放 .env 的 HF_TOKEN，repo 名稱在 config.toml 的 hf_repo。"""
+圖包：human、auto、still、short、exam。token 放 .env 的 HF_TOKEN，repo 名稱在 config.toml 的 hf_repo，帳號名在 config.local.toml 的 hf_owner。"""
 import csv
 import hashlib
 import os
@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 import recipe
-from project import CONFIG, DATA, ROOT, utf8
+from project import DATA, ROOT, hf, utf8
 from record import load_records
 
 sys.path.insert(0, str(ROOT))
@@ -120,7 +120,7 @@ def token() -> str:
 
 def upload(version: str) -> None:
     from huggingface_hub import CommitOperationAdd, HfApi
-    api, repo = HfApi(token=token()), CONFIG["hf_repo"]
+    api, repo = HfApi(token=token()), hf("hf_repo")
     rows = table(BOOK / "index.csv")
     for r in rows:
         if sha(OUT / f"{r['圖包']}.zip") != r["SHA256"]:
@@ -144,7 +144,7 @@ def pull(names: list[str]) -> None:
         r = rows[name]
         if not r["版本"]:
             sys.exit(f"{name} 還沒上傳過")
-        f = Path(hf_hub_download(CONFIG["hf_repo"], f"{name}.zip", repo_type="dataset", revision=r["版本"], token=token(), local_dir=OUT))
+        f = Path(hf_hub_download(hf("hf_repo"), f"{name}.zip", repo_type="dataset", revision=r["版本"], token=token(), local_dir=OUT))
         if sha(f) != r["SHA256"]:
             sys.exit(f"{name}.zip 雜湊不符，刪掉 {f} 再試")
         with zipfile.ZipFile(f) as z:
@@ -163,7 +163,7 @@ def card() -> str:
     lines = [[s, *(f"{c[s]:,}" for c in count.values()), f"{sum(c[s] for c in count.values()):,}"] for s in where]
     lines.append(["合計", *(f"{c.total():,}" for c in count.values()), f"{sum(c.total() for c in count.values()):,}"])
     text = (ROOT / "records/card-dataset.md").read_text(encoding="utf-8")
-    fill = {"repo": CONFIG["hf_repo"], "weights": CONFIG["hf_weights"], "version": "、".join(sorted({r["版本"] for r in book})),
+    fill = {"repo": hf("hf_repo"), "weights": hf("hf_weights"), "version": "、".join(sorted({r["版本"] for r in book})),
             "total": f"{sum(int(r['檔案數']) for r in book):,}", "scenes": grid(["場地", *count, "合計"], lines),
             "packs": grid(["檔案", "內容", "檔案數", "大小"], [[f"`{r['圖包']}.zip`", about[r["圖包"]], f"{int(r['檔案數']):,}", f"{int(r['大小']) / 1e6:,.0f} MB"] for r in book])}
     for k, v in fill.items():
@@ -193,8 +193,8 @@ def main(args: list[str]) -> int:
         print(to.as_posix())
         if rest:
             from huggingface_hub import HfApi
-            HfApi(token=token()).upload_file(path_or_fileobj=str(to), path_in_repo="README.md", repo_id=CONFIG["hf_repo"], repo_type="dataset", commit_message="更新說明")
-            print(f"已上傳 https://huggingface.co/datasets/{CONFIG['hf_repo']}")
+            HfApi(token=token()).upload_file(path_or_fileobj=str(to), path_in_repo="README.md", repo_id=hf("hf_repo"), repo_type="dataset", commit_message="更新說明")
+            print(f"已上傳 https://huggingface.co/datasets/{hf('hf_repo')}")
         return 0
     names = rest or list(dataset.PACKS)
     if act not in ("check", "labels", "pack", "pull") or set(names) - set(dataset.PACKS):
