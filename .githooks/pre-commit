@@ -1,3 +1,4 @@
 #!/bin/sh
-# 有錯誤，或引用的內容改過還沒確認、總覽沒更新，就擋下 commit
-exec python "$(git rev-parse --show-toplevel)/tools/check.py" --hook
+# 有錯誤、引用的內容改過還沒確認、總覽沒更新，或有金鑰、姓名、照片，就擋下 commit
+top="$(git rev-parse --show-toplevel)"
+python "$top/tools/scan.py" --commit && exec python "$top/tools/check.py" --hook

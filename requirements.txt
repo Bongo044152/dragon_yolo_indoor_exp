@@ -1,0 +1,5 @@
+# 先照 https://pytorch.org 裝有 CUDA 的 torch，再裝這份
+ultralytics==8.4.223
+albumentations==2.0.8
+huggingface_hub
+tomli; python_version < "3.11"

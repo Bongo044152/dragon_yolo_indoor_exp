@@ -3,7 +3,7 @@ import shutil
 import subprocess
 import time
 
-from project import DATA, utf8
+from project import DATA, git, utf8
 from run import RUNS, listing, span, tail
 
 
@@ -17,6 +17,8 @@ def gpu_state() -> list[str]:
 
 
 def status() -> None:
+    if (git("config", "core.hooksPath") or b"").strip() != b".githooks" and git("rev-parse") is not None:
+        print("⚠ hook 沒啟用，commit 與 push 都不會檢查。跑 git config core.hooksPath .githooks")
     xs = listing()
     now = time.time()
     live = [x for x in xs if x["state"] == "執行中"]

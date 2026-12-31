@@ -7,7 +7,7 @@ dataset: DS-v15
 seeds: 2
 alias: v15、add136
 code: archive/analysis/pick_new/build_add.py, archive/analysis/train_static/cmp15.py, archive/analysis/train_static/regress.py
-missing: 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔在舊機器
+missing: 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 開頭靜止的漏抓幾乎消失（L030 14.8% → 0.2%），兩個 seed 都穩；但快速回槳變差（L005 划槳段漏抓中位 6.5 → 26.5 幀）。

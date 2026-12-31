@@ -7,7 +7,7 @@ dataset: DS-v13
 seeds: 3
 alias: squeeze、vz
 code: archive/analysis/auto/squeeze.py, archive/analysis/shake/build_z13.py, archive/analysis/shake/score12.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 回槳三個 seed 都變好：7.2／7.4／7.3% → 4.1／6.1／2.5%。漏抓幾乎消失，但有一部分變成槳尖點錯。

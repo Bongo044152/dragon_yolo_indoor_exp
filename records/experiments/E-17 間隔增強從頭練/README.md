@@ -7,7 +7,7 @@ dataset: DS-v13
 seeds: 2
 alias: st0、ttt0
 code: archive/analysis/train_v19/scratch.py, archive/analysis/metric/exam_val.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 乾淨的基準下仍不過關，兩種都讓 L005 回槳明顯變差：v1.2 失敗 6.5／7.1%，隨機間隔 18.3／27.8%，20% 三幀相同 51.9／26.7%。

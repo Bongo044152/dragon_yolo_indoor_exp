@@ -6,7 +6,7 @@ decision: D-09
 seeds: 不適用（沒有重新訓練）
 alias: bgswap
 code: archive/analysis/bgswap/compose_bulk.py, archive/analysis/bgswap/result_room.py
-missing: 合成的考題與逐張成績在舊機器，沒有帶過來
+missing: 合成的考題與逐張成績沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 沒必要練：先測換背景會不會讓模型變差，兩間房的模型只多錯 4.3 個百分點、六間房 0.8，沒到事先訂的 10。原定 17 次訓練取消。

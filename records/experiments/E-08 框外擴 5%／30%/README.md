@@ -7,7 +7,7 @@ dataset: DS-v13
 seeds: 1
 alias: margin、m05、m30
 code: archive/report/margin/make_margin.py, archive/analysis/train_static/cmp_margin.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 30% 較差，5% 沒有比 15% 好，維持 15%。只有 seed 3 有完整成績。

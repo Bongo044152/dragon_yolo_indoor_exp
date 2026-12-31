@@ -7,7 +7,7 @@ dataset: DS-v13
 seeds: 2
 alias: v14、ft_A、ft_B
 code: archive/analysis/train_static/build_stride.py, archive/analysis/train_static/eval_stride.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 不能下結論：隨機間隔與三幀相同混在一起，對照組只評估一個 seed，而且「畫錯 35～58%」是拿舊模型的預測當答案算的，不可靠。

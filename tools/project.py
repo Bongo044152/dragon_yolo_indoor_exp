@@ -1,4 +1,4 @@
-"""專案的路徑、設定與環境，tools/ 共用。換電腦只改根目錄的 config.toml。"""
+"""專案的路徑、設定與環境，tools/ 共用。共用設定在 config.toml，自己電腦不同的寫在 config.local.toml（不進 git）。"""
 import subprocess
 import sys
 from pathlib import Path
@@ -10,6 +10,8 @@ except ModuleNotFoundError:  # Python 3.10 的租用機
 
 ROOT = Path(__file__).resolve().parent.parent  # 專案資料夾
 CONFIG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8"))  # config.toml 的內容
+if (LOCAL := ROOT / "config.local.toml").exists():
+    CONFIG |= tomllib.loads(LOCAL.read_text(encoding="utf-8"))
 DATA = (ROOT / CONFIG["data"]).resolve()  # 資料區
 
 

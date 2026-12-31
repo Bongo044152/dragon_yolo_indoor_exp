@@ -7,7 +7,7 @@ dataset: DS-v13
 seeds: 2
 alias: v12、v13
 code: archive/report/v12/scripts/build_v12.py, archive/report/v12/scripts/build_v13.py, archive/report/v12/scripts/eval_v13.py
-missing: 權重與成績檔在舊機器，只留下 v1.2
+missing: 只留下 v1.2 的權重；其他權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 沒看過的場景明顯變好：網路影片 3 在沒練過時總分 10.70 → 5.12、漏抓 5.2% → 0.1%，H01 2.27 → 1.82。再加 269 張後，T001、H01 沒有誤差 >5% 的畫面。

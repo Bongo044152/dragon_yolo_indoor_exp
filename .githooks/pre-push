@@ -1,0 +1,3 @@
+#!/bin/sh
+# 掃遠端還沒有的所有 commit，包含後來刪掉的檔案
+exec python "$(git rev-parse --show-toplevel)/tools/scan.py" --push "$1"

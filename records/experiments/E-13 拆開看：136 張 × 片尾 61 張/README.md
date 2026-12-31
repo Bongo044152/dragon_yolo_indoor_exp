@@ -7,7 +7,7 @@ dataset: DS-v15
 seeds: 3
 alias: v17、v13t、2×2
 code: archive/analysis/train_v17/queue.sh, archive/analysis/metric/l005_full.py, archive/analysis/metric/l005_diff.py
-missing: 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔在舊機器
+missing: 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 136 張確實讓回槳變差（+11.5 個百分點［+5.7, +19.9］），也確實修好靜止片頭。片尾 61 張只有在 136 張存在時才幫得上回槳（−8.3［−15.8, −2.3］），單獨加看不出差別。

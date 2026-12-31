@@ -12,4 +12,4 @@ v12 加網路影片 3～7 的新標註 269 張。1,994 張人工標註，是後�
 
 ## 檔案
 - `recipe.toml`：用哪些圖（人寫）。`recipe.md`：每支影片幾張、什麼場地；`list.csv`：訓練清單。後兩個由 `python tools/data.py recipe` 產生。
-- `code/`：當時產生這版的腳本，路徑是舊電腦的，只供查閱：`build_v13.py`。
+- `code/`：當時產生這版的腳本，路徑寫死 Bongo 的電腦，只供查閱：`build_v13.py`。

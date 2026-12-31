@@ -2,7 +2,8 @@
 /tmp/
 /confirmed.txt
 /pods.json
-/migrate_raw/
+/names.txt
+/config.local.toml
 /tool.zip
 __pycache__/
 *.pt

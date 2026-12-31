@@ -7,7 +7,7 @@ dataset: DS-v9
 seeds: 2
 alias: E1
 code: archive/report/e1_5pt/scripts/make_5pt.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 槳身多標三點沒有幫助：總分中位 2.53 → 3.80，T001 漏抓 1.5% → 3.7%。

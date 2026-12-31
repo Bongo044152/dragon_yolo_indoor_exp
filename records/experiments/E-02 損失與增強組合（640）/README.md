@@ -7,7 +7,7 @@ dataset: DS-v9
 seeds: 3
 alias: AC、A＝動態模糊、B＝亮度、C＝σ＋pose
 code: archive/report/results_v10/scripts/score.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 σ 0.05 是唯一在三個 seed 都改善一般場景的改動；σ 0.05＋pose 1.2＋動態模糊三者一起在 T001 最穩（漏抓 2.5～3.6%）。pose 1.2 單獨用反而變差。亮度、遮擋、灰階增強都沒有效。

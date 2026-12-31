@@ -6,7 +6,7 @@ parent: DS-hb
 change: 加 DS-short 的 950 張；長槳不動的重複圖由 1,938 張減到 79 張
 effect: 兩個 seed 都穩，考題失敗 6／8 張（只加短槳圖是 3／21 張）
 evidence: E-34
-missing: 清單與挑選規則在另一台電腦，之後補上
+missing: 清單與挑選規則在 Bongo 的電腦，等 Bongo 拿過來
 ---
 ## 內容
-DS-hb 加 DS-short，再拿掉大部分「長槳不動」的重複圖，用來從 hb 續練 9 輪。圖都在 DS-hb 與 DS-short 裡，但清單檔與挑選規則在另一台電腦，之後補上；在那之前 src/train.py 不能重現。
+DS-hb 加 DS-short，再拿掉大部分「長槳不動」的重複圖，用來從只練過 DS-hb 的模型（E-23_auto）續練 9 輪。圖都在 DS-hb 與 DS-short 裡，但清單檔與挑選規則在 Bongo 的電腦，還沒拿過來，所以 src/train.py 目前不能重現這次訓練。

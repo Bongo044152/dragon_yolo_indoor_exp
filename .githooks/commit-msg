@@ -1,0 +1,3 @@
+#!/bin/sh
+# commit 訊息不能有金鑰、姓名、信箱、session 連結
+exec python "$(git rev-parse --show-toplevel)/tools/scan.py" --message "$1"

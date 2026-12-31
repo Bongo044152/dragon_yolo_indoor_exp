@@ -7,7 +7,7 @@ dataset: DS-v9
 seeds: 2
 alias: E6n、E7
 code: archive/report/e6_speed/scripts/run_e6.sh
-missing: 只留下 v1 與 v1lite 兩個權重；640 那組的權重與成績檔在舊機器，沒有帶過來
+missing: 只留下 v1 與 v1lite 兩個權重；640 那組的權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 yolo11n 960 比 yolo11s 640 又快又準，是輕量版的首選。

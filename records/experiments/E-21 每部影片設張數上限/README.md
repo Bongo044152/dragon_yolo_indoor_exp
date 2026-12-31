@@ -7,7 +7,7 @@ dataset: DS-v13
 seeds: 2
 alias: cap100、cap50、eq100、eq50
 code: archive/analysis/train_cap/make_cap.py, archive/report/cap/score_eq.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 更新次數相同時，每部最多 100 張（共 1,238）和全部 1,994 張看不出差別；每部 50 張（共 733）T001 變差。同一部影片多塞圖幾乎沒用。

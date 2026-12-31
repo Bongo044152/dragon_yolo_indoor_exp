@@ -23,6 +23,7 @@ PATH = re.compile(r"(?:archive|results|exam|weights|train|src|tools|utils)/[^\s,
 NOTE = re.compile(r"records/(?:[^/]+/[^/]+\.md|[^/]+/[^/]+/README\.md)")
 EXTRA = re.compile(r"records/experiments/([^/]+)/data/.+")
 CONFIRM = ROOT / "confirmed.txt"
+VAGUE = re.compile(r"另一台|別台|這台|那台|舊機器|舊電腦|新電腦")  # 沒有上下文就看不懂是哪一台
 TMP = re.compile(r"(?<![\w./])tmp/")
 
 
@@ -130,6 +131,8 @@ def check(recs: dict[str, Record], files: dict[str, str]) -> tuple[list[str], li
         if not r.key:
             errors.append(f"{r.id} 缺少「## {section}」")
         errors += [f"{r.id} 引用不存在的 {i}" for i in sorted(ids(r.text) - set(recs))]
+        if m := VAGUE.search(r.text):
+            errors.append(f"{r.id} 寫了「{m[0]}」，別人看不懂是哪一台。寫明是誰的，例如「Bongo 的電腦」")
         if TMP.search(r.text):
             errors.append(f"{r.id} 引用了 tmp/，那裡的東西隨時會被刪")
         for p in sorted(set(PATH.findall(r.text))):
@@ -137,7 +140,7 @@ def check(recs: dict[str, Record], files: dict[str, str]) -> tuple[list[str], li
                 errors.append(f"{r.id} 的路徑不存在：{p}")
         if r.kind == "D":
             ev = [recs[i] for i in REF.findall(r.evidence) if i in recs]
-            if r.status in ("採用", "不採用") and not ev and "使用者" not in r.basis:
+            if r.status in ("採用", "不採用") and not ev and not r.basis:
                 notes.append(f"{r.id} {r.title}：已下結論，但沒有實驗支持")
             if r.status in ("採用", "不採用") and ev and all(e.kind == "E" and e.seeds == "1" for e in ev):
                 notes.append(f"{r.id} {r.title}：證據都只有一個 seed")

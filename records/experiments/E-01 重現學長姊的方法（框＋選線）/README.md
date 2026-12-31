@@ -7,7 +7,7 @@ dataset: DS-v9
 seeds: 2
 alias: v0
 code: archive/report/senior_repro/senior_eval.py, archive/reference/seniors_app.py
-missing: 權重與逐張成績在舊機器，沒有帶過來；data/ 只有各版本的彙總表
+missing: 權重與逐張成績沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過；data/ 只有各版本的彙總表
 ---
 ## 結論
 框加選線的上限就不夠好：總分 10.35，同期的三幀端點模型是 1.64。就算每幀都挑對線，中位誤差仍有 5.86%，其中約 2.8% 來自框外擴。

@@ -5,7 +5,7 @@
 - 現用模型：[M-v1.5 短槳與回槳改善](models/M-v1.5%20短槳與回槳改善.md)
 - 候選模型：無
 
-## 等使用者決定
+## 待決定
 
 - [D-25 舊實驗的缺口補哪些](decisions/D-25%20舊實驗的缺口補哪些.md)：建議只補 E-34 與 DS-hb2，其他不重練。每筆缺什麼，看總覽的「不完整的實驗與資料集」。
 
@@ -39,7 +39,7 @@
 | [D-10 人工補靜止、短槳與片尾畫面](decisions/D-10%20人工補靜止、短槳與片尾畫面.md) | 不採用 | 136 張修好靜止片頭，卻讓回槳失敗多 11.5 個百分點；片尾 61 張單獨加看不出差別 | [E-11](experiments/E-11%20片尾%2061%20張/README.md)、[E-12](experiments/E-12%20加%20136%20張靜止與短槳/README.md)、[E-13](experiments/E-13%20拆開看：136%20張%20×%20片尾%2061%20張/README.md) | 沒測：在 DS-hb 上再加這些圖 |
 | [D-11 優先增加場景種類，不要在同一部影片多塞圖](decisions/D-11%20優先增加場景種類，不要在同一部影片多塞圖.md) | 採用 | 同樣 600 張，六間房 4 組全贏兩間房；同一部影片多塞圖幾乎沒用 | [E-10](experiments/E-10%20加入網路影片/README.md)、[E-21](experiments/E-21%20每部影片設張數上限/README.md)、[E-22](experiments/E-22%20兩間房對六間房/README.md)、[E-24](experiments/E-24%20拿掉某類場景/README.md) | 沒測：單獨拿掉支架室內；全新的場地 |
 | [D-12 用自動標註擴充訓練集](decisions/D-12%20用自動標註擴充訓練集.md) | 採用 | 考題失敗由 20 張降到 6／5 張，靜止片頭與快速回槳同時變好 | [E-23](experiments/E-23%20自動標註擴充/README.md) | 沒測：進步來自張數、影片數還是靜止畫面 |
-| [D-14 用短槳新圖從 hb 續練](decisions/D-14%20用短槳新圖從%20hb%20續練.md) | 採用 | 補上「不動又短」的槳；再減少長槳不動的重複圖後，兩個 seed 都穩（失敗 6／8 張，前一版 20 張） | [E-28](experiments/E-28%20小資料微調/README.md)、[E-29](experiments/E-29%20加短槳新圖續練/README.md)、[E-34](experiments/E-34%20短槳續練時減少長槳不動的圖/README.md) | 沒測：第三個 seed 或交換起始權重；為什麼從頭練沒效果；L005 以外的快速回槳 |
+| [D-14 用短槳新圖續練](decisions/D-14%20用短槳新圖續練.md) | 採用 | 補上「不動又短」的槳；再減少長槳不動的重複圖後，兩個 seed 都穩（失敗 6／8 張，前一版 20 張） | [E-28](experiments/E-28%20小資料微調/README.md)、[E-29](experiments/E-29%20加短槳新圖續練/README.md)、[E-34](experiments/E-34%20短槳續練時減少長槳不動的圖/README.md) | 沒測：第三個 seed 或交換起始權重；為什麼從頭練沒效果；L005 以外的快速回槳 |
 
 ### 後處理
 
@@ -61,9 +61,9 @@
 
 | 決策 | 狀態 | 原因 | 依據 | 其他 |
 |---|---|---|---|---|
-| [D-22 評估規則](decisions/D-22%20評估規則.md) | 採用 | 曾經只看漏抓、或只看總分就下錯結論 | 使用者決定 |  |
-| [D-23 哪些影片不進訓練](decisions/D-23%20哪些影片不進訓練.md) | 採用 | 考題進了訓練，分數就不能當真；教室等某些場景須留著當沒看過的場景 | 使用者決定 |  |
-| [D-24 專案範圍與優先順序](decisions/D-24%20專案範圍與優先順序.md) | 採用 | 使用者決定先把殘影做好，其他再說 | 使用者決定 |  |
+| [D-22 評估規則](decisions/D-22%20評估規則.md) | 採用 | 曾經只看漏抓、或只看總分就下錯結論 | Bongo 決定 |  |
+| [D-23 哪些影片不進訓練](decisions/D-23%20哪些影片不進訓練.md) | 採用 | 考題進了訓練，分數就不能當真；教室等某些場景須留著當沒看過的場景 | Bongo 決定 |  |
+| [D-24 專案範圍與優先順序](decisions/D-24%20專案範圍與優先順序.md) | 採用 | Bongo 決定先把殘影做好，其他再說 | Bongo 決定 |  |
 | [D-25 舊實驗的缺口補哪些](decisions/D-25%20舊實驗的缺口補哪些.md) | 待決定 | 34 個實驗有 22 個只剩結論、數字和腳本，但多數已被後面的實驗取代；只有 E-34 和 DS-hb2 影響現用模型能不能重現 | 2026-12-31 盤點，Claude 的建議 |  |
 
 ## 模型演進
@@ -78,9 +78,9 @@
 | [M-v1lite 輕量版](models/M-v1lite%20輕量版.md) | 參考 | [M-v1](models/M-v1%20三幀輸入.md) | yolo11s 換成 yolo11n | [DS-v9](datasets/DS-v9%20第一版端點標註/README.md) | [E-07](experiments/E-07%20較快的模型（nano、640）/README.md) |
 | [M-hb_s3 加自動標註](models/M-hb_s3%20加自動標註.md) | 參考 | [M-v1.2](models/M-v1.2%20加網路影片.md) | 加自動標註，30 支影片 | [DS-hb](datasets/DS-hb%20人工加自動標註/README.md) | [D-12](decisions/D-12%20用自動標註擴充訓練集.md)、[E-23](experiments/E-23%20自動標註擴充/README.md) |
 | [M-v1.2.5 加靜止樣本](models/M-v1.2.5%20加靜止樣本.md) | 舊版 | [M-v1.2](models/M-v1.2%20加網路影片.md) | 加 136 張靜止與短槳 | [DS-v15](datasets/DS-v15%20加%20136%20張靜止與短槳/README.md) | [D-10](decisions/D-10%20人工補靜止、短槳與片尾畫面.md)、[E-12](experiments/E-12%20加%20136%20張靜止與短槳/README.md)、[E-13](experiments/E-13%20拆開看：136%20張%20×%20片尾%2061%20張/README.md) |
-| [M-cs_s3 加短槳續練](models/M-cs_s3%20加短槳續練.md) | 參考 | [M-hb_s3](models/M-hb_s3%20加自動標註.md) | 用 DS-short 續練 9 輪 | [DS-hb](datasets/DS-hb%20人工加自動標註/README.md)、[DS-short](datasets/DS-short%20短槳新圖/README.md) | [D-14](decisions/D-14%20用短槳新圖從%20hb%20續練.md)、[E-29](experiments/E-29%20加短槳新圖續練/README.md) |
+| [M-cs_s3 加短槳續練](models/M-cs_s3%20加短槳續練.md) | 參考 | [M-hb_s3](models/M-hb_s3%20加自動標註.md) | 用 DS-short 續練 9 輪 | [DS-hb](datasets/DS-hb%20人工加自動標註/README.md)、[DS-short](datasets/DS-short%20短槳新圖/README.md) | [D-14](decisions/D-14%20用短槳新圖續練.md)、[E-29](experiments/E-29%20加短槳新圖續練/README.md) |
 | [M-lz_s4 展示用](models/M-lz_s4%20展示用.md) | 參考 | [M-hb_s3](models/M-hb_s3%20加自動標註.md) | 訓練圖加入考題影片、L 系列與壓短的圖 | [DS-gz2](datasets/DS-gz2%20含考題的大訓練集/README.md) | [E-23](experiments/E-23%20自動標註擴充/README.md)、[E-27](experiments/E-27%20沿槳身壓短的增強/README.md) |
-| [M-v1.5 短槳與回槳改善](models/M-v1.5%20短槳與回槳改善.md) | 現用 | [M-hb_s3](models/M-hb_s3%20加自動標註.md) | 用 DS-hb2 續練 9 輪 | [DS-hb2](datasets/DS-hb2%20減少長槳不動的續練清單/README.md) | [D-14](decisions/D-14%20用短槳新圖從%20hb%20續練.md)、[E-34](experiments/E-34%20短槳續練時減少長槳不動的圖/README.md) |
+| [M-v1.5 短槳與回槳改善](models/M-v1.5%20短槳與回槳改善.md) | 現用 | [M-hb_s3](models/M-hb_s3%20加自動標註.md) | 用 DS-hb2 續練 9 輪 | [DS-hb2](datasets/DS-hb2%20減少長槳不動的續練清單/README.md) | [D-14](decisions/D-14%20用短槳新圖續練.md)、[E-34](experiments/E-34%20短槳續練時減少長槳不動的圖/README.md) |
 | [M-ng_s2 輕量版（含考題）](models/M-ng_s2%20輕量版（含考題）.md) | 參考 | [M-lz_s4](models/M-lz_s4%20展示用.md) | 換成 yolo11n | [DS-gz2](datasets/DS-gz2%20含考題的大訓練集/README.md) | [E-23](experiments/E-23%20自動標註擴充/README.md) |
 
 ## 資料集演進
@@ -103,38 +103,38 @@
 
 | 紀錄 | 狀態 | 缺什麼 |
 |---|---|---|
-| [E-01 重現學長姊的方法（框＋選線）](experiments/E-01%20重現學長姊的方法（框＋選線）/README.md) | 無效 | 權重與逐張成績在舊機器，沒有帶過來；data/ 只有各版本的彙總表 |
-| [E-02 損失與增強組合（640）](experiments/E-02%20損失與增強組合（640）/README.md) | 有效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-03 輸入解析度 640 → 960](experiments/E-03%20輸入解析度%20640%20→%20960/README.md) | 有效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-04 三幀輸入](experiments/E-04%20三幀輸入/README.md) | 有效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-05 訓練時隨機對調前後幀](experiments/E-05%20訓練時隨機對調前後幀/README.md) | 有效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-06 五個關鍵點](experiments/E-06%20五個關鍵點/README.md) | 無效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-07 較快的模型（nano、640）](experiments/E-07%20較快的模型（nano、640）/README.md) | 有效 | 只留下 v1 與 v1lite 兩個權重；640 那組的權重與成績檔在舊機器，沒有帶過來 |
-| [E-08 框外擴 5%／30%](experiments/E-08%20框外擴%205%25／30%25/README.md) | 沒做完 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-09 CoTracker3 點追蹤](experiments/E-09%20CoTracker3%20點追蹤/README.md) | 無效 | 追蹤結果的座標檔在舊機器，沒有帶過來 |
-| [E-10 加入網路影片](experiments/E-10%20加入網路影片/README.md) | 有效 | 權重與成績檔在舊機器，只留下 v1.2 |
-| [E-11 片尾 61 張](experiments/E-11%20片尾%2061%20張/README.md) | 不明 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-12 加 136 張靜止與短槳](experiments/E-12%20加%20136%20張靜止與短槳/README.md) | 有效 | 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔在舊機器 |
-| [E-13 拆開看：136 張 × 片尾 61 張](experiments/E-13%20拆開看：136%20張%20×%20片尾%2061%20張/README.md) | 有效 | 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔在舊機器 |
-| [E-15 間隔增強第一次（兩種混在一起）](experiments/E-15%20間隔增強第一次（兩種混在一起）/README.md) | 不明 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-16 間隔增強接續練（分開測）](experiments/E-16%20間隔增強接續練（分開測）/README.md) | 無效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-17 間隔增強從頭練](experiments/E-17%20間隔增強從頭練/README.md) | 無效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-18 背景黑色物體增強](experiments/E-18%20背景黑色物體增強/README.md) | 無效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-19 幽靈線增強](experiments/E-19%20幽靈線增強/README.md) | 不明 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-21 每部影片設張數上限](experiments/E-21%20每部影片設張數上限/README.md) | 有效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-22 兩間房對六間房](experiments/E-22%20兩間房對六間房/README.md) | 有效 | 8 組逐幀成績、權重、訓練設定。原本在舊電腦的 report/rooms/bk/，搬家時沒帶到，這台筆電和雲端都找不到 |
+| [E-01 重現學長姊的方法（框＋選線）](experiments/E-01%20重現學長姊的方法（框＋選線）/README.md) | 無效 | 權重與逐張成績沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過；data/ 只有各版本的彙總表 |
+| [E-02 損失與增強組合（640）](experiments/E-02%20損失與增強組合（640）/README.md) | 有效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-03 輸入解析度 640 → 960](experiments/E-03%20輸入解析度%20640%20→%20960/README.md) | 有效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-04 三幀輸入](experiments/E-04%20三幀輸入/README.md) | 有效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-05 訓練時隨機對調前後幀](experiments/E-05%20訓練時隨機對調前後幀/README.md) | 有效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-06 五個關鍵點](experiments/E-06%20五個關鍵點/README.md) | 無效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-07 較快的模型（nano、640）](experiments/E-07%20較快的模型（nano、640）/README.md) | 有效 | 只留下 v1 與 v1lite 兩個權重；640 那組的權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-08 框外擴 5%／30%](experiments/E-08%20框外擴%205%25／30%25/README.md) | 沒做完 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-09 CoTracker3 點追蹤](experiments/E-09%20CoTracker3%20點追蹤/README.md) | 無效 | 追蹤結果的座標檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-10 加入網路影片](experiments/E-10%20加入網路影片/README.md) | 有效 | 只留下 v1.2 的權重；其他權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-11 片尾 61 張](experiments/E-11%20片尾%2061%20張/README.md) | 不明 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-12 加 136 張靜止與短槳](experiments/E-12%20加%20136%20張靜止與短槳/README.md) | 有效 | 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-13 拆開看：136 張 × 片尾 61 張](experiments/E-13%20拆開看：136%20張%20×%20片尾%2061%20張/README.md) | 有效 | 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-15 間隔增強第一次（兩種混在一起）](experiments/E-15%20間隔增強第一次（兩種混在一起）/README.md) | 不明 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-16 間隔增強接續練（分開測）](experiments/E-16%20間隔增強接續練（分開測）/README.md) | 無效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-17 間隔增強從頭練](experiments/E-17%20間隔增強從頭練/README.md) | 無效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-18 背景黑色物體增強](experiments/E-18%20背景黑色物體增強/README.md) | 無效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-19 幽靈線增強](experiments/E-19%20幽靈線增強/README.md) | 不明 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-21 每部影片設張數上限](experiments/E-21%20每部影片設張數上限/README.md) | 有效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-22 兩間房對六間房](experiments/E-22%20兩間房對六間房/README.md) | 有效 | 8 組逐幀成績、權重、訓練設定。原本在 Bongo 電腦的 report/rooms/bk/，2026-12 搬到 Bongo 的筆電時漏掉，筆電和 Dragon Cloud 都找不到 |
 | [E-23 自動標註擴充](experiments/E-23%20自動標註擴充/README.md) | 有效 | 只留下加自動標註的兩個權重，成績在 records/val；對照組的沒有帶過來 |
-| [E-24 拿掉某類場景](experiments/E-24%20拿掉某類場景/README.md) | 有效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-25 換背景](experiments/E-25%20換背景/README.md) | 無效 | 合成的考題與逐張成績在舊機器，沒有帶過來 |
-| [E-26 弱點測試與抗晃動增強](experiments/E-26%20弱點測試與抗晃動增強/README.md) | 無效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-27 沿槳身壓短的增強](experiments/E-27%20沿槳身壓短的增強/README.md) | 有效 | 權重與成績檔在舊機器，沒有帶過來 |
+| [E-24 拿掉某類場景](experiments/E-24%20拿掉某類場景/README.md) | 有效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-25 換背景](experiments/E-25%20換背景/README.md) | 無效 | 合成的考題與逐張成績沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-26 弱點測試與抗晃動增強](experiments/E-26%20弱點測試與抗晃動增強/README.md) | 無效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-27 沿槳身壓短的增強](experiments/E-27%20沿槳身壓短的增強/README.md) | 有效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
 | [E-28 小資料微調](experiments/E-28%20小資料微調/README.md) | 無效 | 權重沒有帶過來；成績在 records/val，data/ 有 L027 與找原因的逐張座標 |
 | [E-29 加短槳新圖續練](experiments/E-29%20加短槳新圖續練/README.md) | 不明 | — |
 | [E-30 平滑](experiments/E-30%20平滑/README.md) | 有效 | data/ 是 524 張考題的預測與標註；影片的逐幀結果沒有留下 |
 | [E-31 補殘影缺口（撿回、補線、搬位置）](experiments/E-31%20補殘影缺口（撿回、補線、搬位置）/README.md) | 有效 | 17 段片段的逐幀結果沒有留下，只有當時的腳本 |
 | [E-32 曲線補缺口與「丟掉再補」](experiments/E-32%20曲線補缺口與「丟掉再補」/README.md) | 不明 | 33 份預測的逐幀結果沒有留下，只有當時的腳本 |
-| [E-33 骨架](experiments/E-33%20骨架/README.md) | 有效 | 權重與成績檔在舊機器，沒有帶過來 |
-| [E-34 短槳續練時減少長槳不動的圖](experiments/E-34%20短槳續練時減少長槳不動的圖/README.md) | 有效 | 訓練腳本、圖片清單與另一個 seed 的成績在另一台電腦，之後補上 |
-| [DS-v15 加 136 張靜止與短槳](datasets/DS-v15%20加%20136%20張靜止與短槳/README.md) | 舊版 | 加進來的 136 張圖沒有搬到這裡，無法重建清單 |
-| [DS-gz2 含考題的大訓練集](datasets/DS-gz2%20含考題的大訓練集/README.md) | 舊版 | 加進來的圖沒有搬到這裡，無法重建清單 |
-| [DS-hb2 減少長槳不動的續練清單](datasets/DS-hb2%20減少長槳不動的續練清單/README.md) | 使用中 | 清單與挑選規則在另一台電腦，之後補上 |
+| [E-33 骨架](experiments/E-33%20骨架/README.md) | 有效 | 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過 |
+| [E-34 短槳續練時減少長槳不動的圖](experiments/E-34%20短槳續練時減少長槳不動的圖/README.md) | 有效 | 訓練腳本、圖片清單與另一個 seed 的成績在 Bongo 的電腦，等 Bongo 拿過來 |
+| [DS-v15 加 136 張靜止與短槳](datasets/DS-v15%20加%20136%20張靜止與短槳/README.md) | 舊版 | 加進來的 136 張圖沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過；沒有圖就無法重建清單 |
+| [DS-gz2 含考題的大訓練集](datasets/DS-gz2%20含考題的大訓練集/README.md) | 舊版 | 加進來的圖沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過；沒有圖就無法重建清單 |
+| [DS-hb2 減少長槳不動的續練清單](datasets/DS-hb2%20減少長槳不動的續練清單/README.md) | 使用中 | 清單與挑選規則在 Bongo 的電腦，等 Bongo 拿過來 |

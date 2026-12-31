@@ -10,9 +10,70 @@
 - [records/datasets/](records/datasets/)：每份資料集用了哪些影片、各幾張（`recipe.md`）。
 
 ## 第一次使用
-1. 在 `config.toml` 填資料區和 Python 環境的位置。
-2. 圖、影片、權重不在 git 裡，放在資料區（預設是隔壁的 `dragon_boat_data`）。
-3. 需要 `ffmpeg`。帳密與 token 放 `.env`，寫法見 `tools/cloud.py`、`tools/data.py`。圖用 `python tools/data.py pull` 下載，權重用 `python tools/weights.py pull`。
+1. 裝 `ffmpeg` 和 Python 3.11 以上。照 [pytorch.org](https://pytorch.org) 裝有 CUDA 的 torch，再跑 `pip install -r requirements.txt`。
+2. 啟用 hook。沒做這步，commit 與 push 都不會檢查：
+```
+git config core.hooksPath .githooks
+```
+3. 在根目錄新增 `config.local.toml`，寫自己電腦的位置：
+```toml
+data = "../dragon_boat_data"      # 資料區：圖、影片、權重放這裡，不在 git 裡
+python = "C:/.../python.exe"      # 裝了 torch 的 Python
+```
+4. 請 Bongo 開 Hugging Face 兩個私有 repo 的權限，用自己的帳號產生 token，在根目錄新增 `.env`：
+```
+HF_TOKEN=...
+DRAGON_USER=...
+DRAGON_PASSWORD=...
+```
+後兩行是 Dragon Cloud（組內私有雲端硬碟）的帳密，不用它就不必填。
+5. 下載圖與權重，再檢查：
+```
+python tools/data.py pull
+python tools/weights.py pull v1.5
+python tools/status.py
+```
+
+## 用 AI 開發
+這個專案大多由 AI 寫程式和紀錄，人負責決定。規則都在 [CLAUDE.md](CLAUDE.md)，Claude Code 會自動讀；用別的工具就先叫它讀這份。
+
+在專案資料夾開 AI，直接講要做什麼，例如：
+- 「讀總覽，告訴我現在用哪個模型、還有什麼沒解決」
+- 「用 v1.5 幫這支影片做殘影」
+- 「我想試某某增強，照 E-20 開一個新實驗，先寫問題和過關條件給我看」
+- 「比較 v1.5 和 E-29_finetune_short_s3，錯在哪幾張」
+
+人要做的事：
+- **看圖再決定。** AI 說變好了，就叫它跑 `compare`，自己看錯在哪。
+- **過關條件先定。** 看成績前寫死，不要看完再改。
+- **結論要進紀錄。** 對話會消失，下一個人和下一個 AI 只看得到 `records/`。
+- 花錢（租 GPU）、刪檔、commit、push，AI 會先問。
+
+hook 會自動擋下這些：
+
+| 時機 | 擋什麼 |
+|---|---|
+| commit | 金鑰、密碼、姓名、信箱、照片、影片、權重 |
+| commit | 引用的結論改過但沒重新確認、改動舊的 val 資料、總覽沒更新、看不出是哪台電腦的寫法 |
+| push | 遠端還沒有的整段歷史再掃一次，後來刪掉的檔案也算 |
+
+被擋時不要用 `--no-verify` 跳過，把訊息貼給 AI 處理。選手姓名可以寫在根目錄的 `names.txt`（一行一個，不進 git），hook 就會多擋這些名字；沒有這個檔，只擋得到檔名含中文的影片與照片。
+
+## 名詞
+| 名詞 | 意思 |
+|---|---|
+| Bongo | 專案負責人。紀錄裡的決定，沒特別寫就是 Bongo 做的 |
+| Bongo 的電腦 | 2026-12 底以前做實驗的 Linux 電腦，舊腳本裡的 `/home/bongo/` 就是它。有些舊權重與成績沒搬出來 |
+| Bongo 的筆電 | 2026-12-30 起整理這個 repo 的 Windows 筆電 |
+| 租用機 | 按時計費租來的 GPU 主機，用完會刪，用 `tools/pod.py` 操作 |
+| 資料區 | 放圖、影片、權重的資料夾，不進 git |
+| Dragon Cloud | 組內私有雲端硬碟，路徑開頭是 `/bongo/` |
+| 學長姊的方法 | 這個專案之前的做法：先框出槳，再用亮度選線（E-01） |
+| 考題、val | 固定拿來評分的 702 張圖，不進訓練 |
+| 回槳 | 槳出水後往前擺的動作，速度最快、最容易抓錯 |
+| 續練 | 拿練好的權重接著練幾輪，不是從頭練 |
+| seed | 訓練的亂數種子。同樣配方換 seed 成績會不同，所以至少跑兩個 |
+| T001、L005、B06 | 影片代號，用來取代含姓名的原檔名 |
 
 ## 做殘影影片
 ```
@@ -52,7 +113,8 @@ python tools/run.py val E-xx                               沒考過的模型會
 ## 其他
 ```
 python tools/status.py                                     現在在跑什麼、GPU 與磁碟
-python tools/check.py                                      commit 前的檢查
+python tools/check.py                                      檢查紀錄（commit 時會自動跑）
+python tools/scan.py                                       掃整個歷史有沒有金鑰、姓名（commit、push 時會自動跑）
 python tools/data.py recipe DS-xx                          由配方產生資料集清單
 ```
 資料夾用途與寫紀錄的規則在 [CLAUDE.md](CLAUDE.md)，人和 AI 都照這份。

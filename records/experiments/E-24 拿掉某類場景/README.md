@@ -7,7 +7,7 @@ dataset: DS-hb
 seeds: 2
 alias: xnet、xgrs、c03test
 code: archive/analysis/auto/ablate.py, archive/analysis/train_rooms/make_noc03.py, archive/analysis/train_rooms/score_noc03.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 拿掉窗草地（24% 的圖）連室內考題都垮：總分 1.40 → 2.00，回槳失敗 3.4% → 34.2%。拿掉網路影片（42%）只讓回槳變差到 9.2／7.9%。

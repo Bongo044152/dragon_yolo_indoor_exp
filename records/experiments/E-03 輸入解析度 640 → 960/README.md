@@ -7,7 +7,7 @@ dataset: DS-v9
 seeds: 2
 alias: E0
 code: archive/report/results_v10/scripts/exp_imgsz.py, archive/report/results_v10/scripts/run_ac960.sh
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 960 明顯較好：總分中位 3.58 → 2.53，T001 漏抓 3.0% → 1.5%。

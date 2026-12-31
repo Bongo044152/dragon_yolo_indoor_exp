@@ -7,7 +7,7 @@ dataset: DS-v9
 seeds: 2
 alias: E2 三幀灰階、E2c 單幀灰階對照、E4 三幀混色
 code: archive/report/e2_3f/scripts/build_3f.py, archive/report/e4_e5/scripts/build_mix.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 三幀灰階（前、當前、後一幀當三個通道）大幅改善：總分中位 2.53 → 1.70，T001 漏抓 1.5% → 0。單幀灰階反而變差，所以改善來自時間資訊。三幀混色比灰階差。

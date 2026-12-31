@@ -7,7 +7,7 @@ dataset: DS-v13
 seeds: 3
 alias: weak、shake、ks、vk、vkz
 code: archive/analysis/weak/perturb.py, archive/analysis/shake/aug_shake.py, archive/analysis/shake/score12.py
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 抗晃動增強讓靜止變好、快速回槳變差三到四倍（7.2／7.4／7.3% → 22.8／29.0／31.6%），三個 seed 一致。目前的影片都用腳架，晃動在 0.1 像素以下，碰不到這個問題。

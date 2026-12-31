@@ -7,7 +7,7 @@ dataset: DS-v13
 seeds: 2
 alias: stride2、±4、t,t,t、ctrl
 code: archive/analysis/train_stride2/ft.py, archive/analysis/train_stride2/queue_ttt.sh
-missing: 權重與成績檔在舊機器，沒有帶過來
+missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
 ---
 ## 結論
 三幀相同讓靜止片頭幾乎全對（19／18 張，對照 4／5），但回槳畫錯多 12.9 個百分點［+6.0, +24.0］。拉大間隔在真實畫面看不到好處。

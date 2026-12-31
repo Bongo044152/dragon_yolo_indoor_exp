@@ -34,7 +34,7 @@ def build(recs: dict[str, R.Record]) -> str:
     links = lambda text: "、".join(link(i) for i in dict.fromkeys(R.REF.findall(text)))
     out = ["# 總覽", "", "由 `python tools/overview.py` 產生，不要手改。要改內容就改各筆紀錄，再重跑一次。", "",
            "- 現用模型：" + ("、".join(link(r.id, True) for r in M if r.status == "現用") or "無"),
-           "- 候選模型：" + ("、".join(link(r.id, True) for r in M if r.status == "候選") or "無"), "", "## 等使用者決定", ""]
+           "- 候選模型：" + ("、".join(link(r.id, True) for r in M if r.status == "候選") or "無"), "", "## 待決定", ""]
     out += [f"- {link(r.id, True)}：{' '.join(r.key.split())}" for r in D if r.status == "待決定"] or ["無"]
     out += ["", "## 決策", ""]
     for topic in dict.fromkeys(r.topic for r in D):
