@@ -1,12 +1,14 @@
-"""租用機：登記、初始化、上傳、執行、抓結果。要花錢，先問使用者。
+"""用 ssh 操作遠端 GPU 主機：登記、初始化、上傳、執行、抓結果。
 
-  python tools/pod.py add 名稱 "ssh -p 埠 使用者@位址"    登記；list 看清單，rm 移除
+這是 Bongo 租 GPU 時的做法，不是必要流程；用 Colab 或自己的電腦就不需要它。租 GPU 要花錢，先問使用者。
+
+  python tools/pod.py add 名稱 "ssh -p 埠 使用者@位址" [資料夾]    登記；list 看清單，rm 移除
   python tools/pod.py init 名稱                 檢查顯卡與 torch，裝套件，建資料夾
   python tools/pod.py push 名稱 [train] [exam] [權重名]   上傳程式，後面加要傳的資料
   python tools/pod.py do 名稱 [--card 0] run train ...    在遠端跑 tools/ 裡的工具，例如 status；run 會放背景
   python tools/pod.py get 名稱 [路徑...]        抓回 records/val/ 的預測，或指定的資料區路徑，例如 weights
 
-位址存在 pods.json（不進 git）。遠端一律放在 /workspace/dragon_boat 與 /workspace/dragon_boat_data。
+位址存在 pods.json（不進 git）。遠端放在「資料夾」底下的 dragon_boat 與 dragon_boat_data，沒寫就用 config.toml 的 pod_dir。
 只比檔案大小決定要不要重傳，分批送，斷線後重跑同一個指令會接著傳。"""
 import io
 import json
@@ -18,7 +20,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from project import DATA, ROOT, git, utf8
+from project import CONFIG, DATA, ROOT, git, utf8
 
 sys.path.insert(0, str(ROOT))
 from utils import models  # noqa: E402
@@ -207,7 +209,7 @@ def main(args: list[str]) -> int | None:
         ssh = shlex.split(rest[0], posix=True)
         if ssh[0] == "ssh":
             ssh[1:1] = SSH_OPT
-        pods[name] = dict(ssh=ssh, dir=rest[1] if len(rest) > 1 else "/workspace")
+        pods[name] = dict(ssh=ssh, dir=rest[1] if len(rest) > 1 else CONFIG["pod_dir"])
     elif act == "rm":
         pods.pop(name, None)
         print("只從清單移除，機器還開著的話仍在計費")

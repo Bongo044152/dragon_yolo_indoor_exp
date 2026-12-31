@@ -1,6 +1,6 @@
 """前後幀晃動：整張平移，加很小的旋轉縮放。標註屬於中間那幀，所以只動前後兩幀。
 
-由 archive/analysis/shake/aug_shake.py 改寫，同樣亂數下輸出逐像素相同。"""
+由同資料夾的 aug_shake.py 改寫，同樣亂數下輸出逐像素相同。"""
 import random
 
 import cv2

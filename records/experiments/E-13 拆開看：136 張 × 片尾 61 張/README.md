@@ -6,8 +6,7 @@ decision: D-10
 dataset: DS-v15
 seeds: 3
 alias: v17、v13t、2×2
-code: archive/analysis/train_v17/queue.sh, archive/analysis/metric/l005_full.py, archive/analysis/metric/l005_diff.py
-missing: 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 136 張與片尾 61 張的圖與標註、其他存檔、12 次訓練的成績
 ---
 ## 結論
 136 張確實讓回槳變差（+11.5 個百分點［+5.7, +19.9］），也確實修好靜止片頭。片尾 61 張只有在 136 張存在時才幫得上回槳（−8.3［−15.8, −2.3］），單獨加看不出差別。
@@ -36,7 +35,12 @@ E-12 之後回槳變差，是那 136 張害的嗎？片尾 61 張能不能救回
 - 只有 L005 一支影片。
 - 靜止片頭沒有逐幀標註，是拿 v1.2.5 的位置當答案，對它有利。
 
+## 缺什麼
+- 原因：兩批圖都沒有收進任何圖包，不能重練。權重只有 v1.2、v1.2.5，和「都加」的 E-13_both_s2e98、E-13_both_s3e86。
+- 怎麼補：先補 DS-v15 與 E-11 的 61 張，再補 `experiment.toml`；其他存檔與成績請 Bongo 在自己的電腦找。
+
 ## 指令
 ```
-python tools/run.py val v1.2.5 --baseline v1.2     只留下這兩組各一個權重
+python tools/run.py val E-13_both_s2e98 E-13_both_s3e86 --baseline v1.2.5     都加，和只加 136 張比
+python tools/run.py val v1.2.5 --baseline v1.2     136 張加之前與之後
 ```

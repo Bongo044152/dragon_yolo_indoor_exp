@@ -5,8 +5,7 @@ status: 無效
 decision: D-09
 seeds: 不適用（沒有重新訓練）
 alias: bgswap
-code: archive/analysis/bgswap/compose_bulk.py, archive/analysis/bgswap/result_room.py
-missing: 合成的考題與逐張成績沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 合成的 420 張考題、逐張成績
 ---
 ## 結論
 沒必要練：先測換背景會不會讓模型變差，兩間房的模型只多錯 4.3 個百分點、六間房 0.8，沒到事先訂的 10。原定 17 次訓練取消。
@@ -36,3 +35,7 @@ v1.2.5 在 300 張換背景的圖裡錯 7 張，其中 5 張是暗背景。它�
 - 是推論測試，沒有真的拿換背景的圖去訓練。
 - 錯＝漏抓或誤差 >10%。
 - M-v1.5 沒有考過這份考題。
+
+## 缺什麼
+- 原因：考題是從教室 B02、B06 的原始影片合成的，沒有收進圖包。
+- 怎麼補：請 Bongo 提供 B02 的原始影片（B06 在 Bongo 筆電的 `yolo_exp/videos`），照 `code/compose_bulk.py` 重做；或直接找當時合成的 420 張。

@@ -8,6 +8,7 @@
 說明的文字在 records/card-weights.md（人寫），成績表由 names.csv 與 records/val/ 產生。
 新模型要先登記到 names.csv（名稱、SHA256）才能上傳。token 放 .env 的 HF_TOKEN，repo 名稱在 config.toml 的 hf_weights。"""
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -50,9 +51,16 @@ def card() -> str:
         return V.grid(["模型", "說明", *show], rows)
 
     names = list(book())
+    done = [n for n in names if V.predictions(n)]  # 有成績的
+    other: dict[tuple[str, str], int] = {}
+    for n in names:
+        if n not in done:
+            k = re.sub(r"_s\d+(e\d+)?$", "", n), seen[n]["輸入"] or "三幀灰階"
+            other[k] = other.get(k, 0) + 1
     text = (ROOT / "records/card-weights.md").read_text(encoding="utf-8")
     fill = {"repo": REPO, "dataset": CONFIG["hf_repo"], "count": str(val.size(V.ALL)), "version": str(val.version),
-            "versions": table([n for n in names if not n.startswith("E-")]), "experiments": table([n for n in names if n.startswith("E-")])}
+            "versions": table([n for n in done if n[0] == "v"]), "experiments": table([n for n in done if n[0] != "v"]),
+            "others": V.grid(["模型", "輸入", "檔案數"], [[f"`{g}`", k, str(c)] for (g, k), c in other.items()])}
     for k, v in fill.items():
         text = text.replace("{{" + k + "}}", v)
     return text

@@ -6,7 +6,7 @@ decision: D-11
 dataset: DS-v13
 seeds: 4
 alias: rooms、r2、r6
-missing: 8 組逐幀成績、權重、訓練設定。原本在 Bongo 電腦的 report/rooms/bk/，2026-12 搬到 Bongo 的筆電時漏掉，筆電和 Dragon Cloud 都找不到
+missing: experiment.toml、8 組的權重與逐幀成績
 ---
 ## 結論
 同樣 600 張、更新次數相同，六間房 4 組全部贏過兩間房的中位數。場景種類比張數重要。
@@ -48,5 +48,8 @@ missing: 8 組逐幀成績、權重、訓練設定。原本在 Bongo 電腦的 r
 
 ## 檔案
 - `code/make_rooms.py`：抽圖；`code/train_rooms.py`：訓練設定。
-- `code/next20.sh`：在租用的 GPU 主機上的執行順序；`code/collect.sh`：收回成績；`code/result.sh`：計分，會用到 `archive/analysis/metric/` 的腳本。
-- 沒有 `data/` 和 `log/`，原因見開頭的 missing。
+- `code/next20.sh`：在租用的 GPU 主機上的執行順序；`code/collect.sh`：收回成績；`code/result.sh`：計分，用到同資料夾的 `full_val.py`、`tol.py`，以及 E-17 的 `code/exam_val.py`、E-13 的 `code/l005_full.py`。
+
+## 缺什麼
+- 原因：圖都在，抽圖與訓練的腳本也在，但沒有改寫成現在的格式，不能直接重練；當時的數字無法核對。
+- 怎麼補：照 `code/make_rooms.py` 抽出 8 份清單，補 `experiment.toml` 後重練；當時的成績請 Bongo 在自己的電腦找 `report/rooms/bk/`。

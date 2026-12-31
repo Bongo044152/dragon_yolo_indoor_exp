@@ -6,8 +6,7 @@ decision: D-05
 dataset: DS-v13
 seeds: 1
 alias: margin、m05、m30
-code: archive/report/margin/make_margin.py, archive/analysis/train_static/cmp_margin.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 權重、逐張成績、seed 2
 ---
 ## 結論
 30% 較差，5% 沒有比 15% 好，維持 15%。只有 seed 3 有完整成績。
@@ -27,6 +26,10 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 ## 限制
 - 只有 seed 3。30% 每一欄都較差，方向可信；5% 和 15% 的差距在波動範圍內。
 - seed 2 沒跑完，不補跑。出現「框太小抓不到」或「框太大抓到別的東西」的失敗時再重開。
+
+## 缺什麼
+- 原因：圖都在，但框的大小固定是標註檔裡的 15%，`src/train.py` 不能改。
+- 怎麼補：框可以由兩端點算出（`code/make_margin.py`），讓 `experiment.toml` 可以指定外擴比例後重練；三種外擴的圖與標註也在 Bongo 筆電的 `yolo_exp/data`；當時的成績請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

@@ -31,6 +31,8 @@ def weights(data: str, name: str) -> str:
     if name.endswith(".pt"):
         return name
     rows = table()
+    if kind := rows.get(name, {}).get("輸入"):  # 對照表的「輸入」空白就是三幀灰階 960
+        raise SystemExit(f"{name} 的輸入是{kind}，現在的程式只餵三幀灰階 960，跑出來的結果不能用")
     new = f"{data}/weights/{name}.pt"
     if name not in rows and (hit := [n for n, r in rows.items() if r["舊名"] == name]):
         raise SystemExit(f"{name} 現在叫 {hit[0]}")
@@ -39,7 +41,7 @@ def weights(data: str, name: str) -> str:
     old = rows.get(name, {}).get("權重")  # 檔案還沒改名時，用對照表記的檔名
     if old and os.path.exists(f"{data}/weights/{old}"):
         return f"{data}/weights/{old}"
-    raise SystemExit(f"沒有 {name} 的權重")
+    raise SystemExit(f"沒有 {name} 的權重" + (f"，先跑 python tools/weights.py pull {name}" if rows.get(name, {}).get("SHA256") else ""))
 
 
 def has_weights(data: str, name: str) -> bool:

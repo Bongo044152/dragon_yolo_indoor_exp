@@ -5,8 +5,7 @@ status: 有效
 decision: D-17
 seeds: 2
 alias: skeleton、joint、joint200
-code: archive/analysis/skeleton/scenes.py, archive/analysis/train_joint/make_joint.py, archive/analysis/train_joint/skel_eval.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 7 支影片、骨架標註、權重、成績
 ---
 ## 結論
 現成的 yolo11x-pose 上半身就夠穩（跳點最多 1.8%），腿會跳。骨架和槳一起訓練 100 輪會讓槳變差（總分 1.48／1.52 → 1.90／1.79），200 輪仍稍差（1.62／1.63）。
@@ -31,3 +30,7 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 ## 限制
 - 角度沒有人工量測可以核對。
 - 200 輪那組練了兩倍的輪數，和只抓槳的比較不完全公平。
+
+## 缺什麼
+- 原因：`src/train.py` 只支援兩個端點，不能連骨架一起練；影片與骨架標註沒有收進來。
+- 怎麼補：骨架標註可用 `code/make_joint.py` 重新產生；影片請 Bongo 提供，權重與成績請 Bongo 在自己的電腦找。

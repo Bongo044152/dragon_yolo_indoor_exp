@@ -6,8 +6,8 @@ decision: D-10
 dataset: DS-v15
 seeds: 2
 alias: v15、add136
-code: archive/analysis/pick_new/build_add.py, archive/analysis/train_static/cmp15.py, archive/analysis/train_static/regress.py
-missing: 只留下 v1.2 與 v1.2.5 兩個權重，成績在 records/val；其他存檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+code: DS-v15 的 code/build_add.py
+missing: 136 張的圖與標註、其他存檔
 ---
 ## 結論
 開頭靜止的漏抓幾乎消失（L030 14.8% → 0.2%），兩個 seed 都穩；但快速回槳變差（L005 划槳段漏抓中位 6.5 → 26.5 幀）。
@@ -27,6 +27,10 @@ v13 的 1,994 張加上 136 張真實的靜止與短槳圖，共 2,130 張。設
 ## 限制
 - 回槳變差只在 L005 看到，另外 8 支影片沒有。
 - M-v1.2.5 是看過考題後挑的，數字偏樂觀。
+
+## 缺什麼
+- 原因：DS-v15 加進來的 136 張沒有收進任何圖包，不能重練。權重只有 v1.2.5 與 E-12_add136_s3e98。
+- 怎麼補：先補 DS-v15，再補 `experiment.toml`；其他存檔與成績請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

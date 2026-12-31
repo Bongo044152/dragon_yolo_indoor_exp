@@ -4,8 +4,7 @@ date: 2026-12-06
 status: 無效
 decision: D-19
 seeds: 不適用（沒有重新訓練）
-code: archive/report/cotracker3_t001/run_ct.py, archive/report/cotracker3_t001/run_fit.py
-missing: 追蹤結果的座標檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: T001 影片、追蹤結果的座標
 ---
 ## 結論
 槳尖追不住：直接追 5～10 幀內漂走，加上槳身擬合後 p95 仍有 69.8%。同一批幀 YOLO 兩端中位只有 1.2%、1.6%。軌跡比較平滑，但不可用。
@@ -21,3 +20,7 @@ missing: 追蹤結果的座標檔沒有搬到 Bongo 的筆電，可能還在 Bon
 
 ## 限制
 只測 T001 的 149 幀，起點用人工標註，已經是對它有利的條件。
+
+## 缺什麼
+- 原因：CoTracker3 不在這個專案裡，也沒有 T001 的影片，只有舊腳本。
+- 怎麼補：請 Bongo 提供筆電上的 `yolo_exp/videos/T001.mp4`（有人臉，只能放私有空間）；CoTracker3 照 `code/run_ct.py` 從官方 repo 裝。

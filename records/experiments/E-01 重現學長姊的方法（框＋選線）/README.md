@@ -6,8 +6,7 @@ decision: D-01
 dataset: DS-v9
 seeds: 2
 alias: v0
-code: archive/report/senior_repro/senior_eval.py, archive/reference/seniors_app.py
-missing: 權重與逐張成績沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過；data/ 只有各版本的彙總表
+missing: 彩色訓練圖、逐張成績、學長姊的原始程式
 ---
 ## 結論
 框加選線的上限就不夠好：總分 10.35，同期的三幀端點模型是 1.64。就算每幀都挑對線，中位誤差仍有 5.86%，其中約 2.8% 來自框外擴。
@@ -26,6 +25,10 @@ missing: 權重與逐張成績沒有搬到 Bongo 的筆電，可能還在 Bongo 
 
 ## 限制
 是我們的重現版，不是他們的原始成績。他們用約 5,400 張，框的畫法與超參數未知。
+
+## 缺什麼
+- 原因：這是彩色單幀的框模型，`src/train.py` 只支援三幀灰階、960、YOLO11s、兩個端點，所以只有舊腳本。權重是 v0；圖沒有放上 Hugging Face，逐張成績還沒找到。 `code/senior_eval.py` 要用的 `seniors_app.py` 是學長姊寫的，repo 是公開的，所以沒有放。
+- 怎麼補：請 Bongo 上傳筆電上的 `yolo_exp/persistent/pts_v9/dataset_pts9`（902 張彩色圖）；逐張成績請 Bongo 在自己的電腦找。 `seniors_app.py` 請向 Bongo 拿，放進環境變數 WORK 指的資料夾。
 
 ## 指令
 ```

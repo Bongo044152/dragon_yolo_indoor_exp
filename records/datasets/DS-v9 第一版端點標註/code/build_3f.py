@@ -2,6 +2,7 @@
 
 每張圖各自比對現有 jpg 找出影片中的影格（編號偏移不一定固定），有任何一張對不上就不輸出該影片。
 """
+import os; WORK, PERSISTENT = os.environ["WORK"], os.environ["PERSISTENT"]  # 當時主機上的資料夾
 import glob
 import json
 import os
@@ -14,8 +15,8 @@ from multiprocessing import Pool
 import cv2
 import numpy as np
 
-SRC, EV, B06 = "/persistent/pts_v9/dataset_pts9", "/persistent/pts_v9/val_eval6", "/persistent/pts_v9/b06_val"
-W = "/workspace"
+SRC, EV, B06 = f"{PERSISTENT}/pts_v9/dataset_pts9", f"{PERSISTENT}/pts_v9/val_eval6", f"{PERSISTENT}/pts_v9/b06_val"
+W = f"{WORK}"
 OUT = {"3f": (-1, 0, 1), "1g": (0, 0, 0)}
 SEARCH = 40
 MAX_DIFF = 1.0

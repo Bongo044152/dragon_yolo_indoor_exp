@@ -6,8 +6,7 @@ decision: D-08
 dataset: DS-v13
 seeds: 3
 alias: weak、shake、ks、vk、vkz
-code: archive/analysis/weak/perturb.py, archive/analysis/shake/aug_shake.py, archive/analysis/shake/score12.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 權重、逐張成績
 ---
 ## 結論
 抗晃動增強讓靜止變好、快速回槳變差三到四倍（7.2／7.4／7.3% → 22.8／29.0／31.6%），三個 seed 一致。目前的影片都用腳架，晃動在 0.1 像素以下，碰不到這個問題。
@@ -27,6 +26,10 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 - 晃動與雜訊是一起加的，分不出是哪個害回槳變差。
 - 續練那組，以及和「壓短槳身」一起加的那組，圖的清單沒有帶過來，不在 `experiment.toml` 裡。
 - 成績是當時的舊腳本練的，`experiment.toml` 是 2026-12-31 照腳本改寫，沒有重練過。
+
+## 缺什麼
+- 原因：可以用 `experiment.toml` 重練，但當時的數字無法核對。弱點測試只有舊腳本 `code/perturb.py`。
+- 怎麼補：重練；或到 Bongo 的電腦找當時的成績。
 
 ## 指令
 ```

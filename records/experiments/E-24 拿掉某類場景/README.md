@@ -6,8 +6,7 @@ decision: D-11
 dataset: DS-hb
 seeds: 2
 alias: xnet、xgrs、c03test
-code: archive/analysis/auto/ablate.py, archive/analysis/train_rooms/make_noc03.py, archive/analysis/train_rooms/score_noc03.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 權重、逐張成績、C03 那組的設定
 ---
 ## 結論
 拿掉窗草地（24% 的圖）連室內考題都垮：總分 1.40 → 2.00，回槳失敗 3.4% → 34.2%。拿掉網路影片（42%）只讓回槳變差到 9.2／7.9%。
@@ -24,8 +23,12 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 
 ## 限制
 - 窗草地與 C03 都只有一個 seed。支架室內沒有單獨拿掉過。
-- C03 那組用到考題的圖，而且是照特製清單換圖，沒有寫進 `experiment.toml`。當時的腳本是 `archive/analysis/train_rooms/make_noc03.py`。
+- C03 那組用到考題的圖，而且是照特製清單換圖，沒有寫進 `experiment.toml`。當時的腳本是 `code/make_noc03.py`。
 - 成績是當時的舊腳本練的，`experiment.toml` 是 2026-12-31 照腳本改寫，沒有重練過。
+
+## 缺什麼
+- 原因：主要的組可以用 `experiment.toml` 重練，但當時的數字無法核對；C03 那組沒有寫進設定。
+- 怎麼補：重練；C03 那組照 `code/make_noc03.py` 補清單。當時的成績請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

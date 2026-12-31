@@ -21,6 +21,11 @@ seeds: 0
 ## 限制
 
 
+## 缺什麼
+（別人拿到 repo 能重現就刪掉這段；不能的話，開頭也要加 `missing: 缺的東西`）
+- 原因：
+- 怎麼補：
+
 ## 指令
 ```
 python tools/run.py val E-xx

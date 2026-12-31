@@ -6,8 +6,8 @@ decision: D-12
 dataset: DS-hb
 seeds: 2
 alias: hb、hc、hf、hg
-code: archive/analysis/auto/tracks.py, archive/analysis/auto/pick.py, archive/analysis/auto/build.py, archive/analysis/auto/train_auto.py
-missing: 只留下加自動標註的兩個權重，成績在 records/val；對照組的沒有帶過來
+code: DS-hb 的 code/build.py
+missing: 對照組的權重與逐張成績
 ---
 ## 結論
 目前進步最大的一步：更新次數相同，加自動標註後靜止片頭與快速回槳同時變好，702 張考題失敗由 20 降到 6／5 張。
@@ -35,6 +35,10 @@ missing: 只留下加自動標註的兩個權重，成績在 records/val；對�
 - 舊紀錄寫 16,374 張，DS-hb 是 16,331 張，差在網路影片的 43 張，原因不明。
 - 同時還練了幾組加考題影片的（展示用 E-23_demo），圖的清單沒有帶過來，所以不在 `experiment.toml` 裡。
 - 成績是當時的舊腳本練的，`experiment.toml` 是 2026-12-31 照腳本改寫，沒有重練過。
+
+## 缺什麼
+- 原因：可以用 `experiment.toml` 重練，但「只多練人工標註」那組當時的數字無法核對。自動標註要用的 12 個老師模型也不齊，不能照原做法標新影片。
+- 怎麼補：重練對照組；老師模型的名單在 `code/tracks.py`，請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

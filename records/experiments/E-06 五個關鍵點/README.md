@@ -6,8 +6,7 @@ decision: D-05
 dataset: DS-v9
 seeds: 2
 alias: E1
-code: archive/report/e1_5pt/scripts/make_5pt.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 彩色訓練圖、權重
 ---
 ## 結論
 槳身多標三點沒有幫助：總分中位 2.53 → 3.80，T001 漏抓 1.5% → 3.7%。
@@ -29,6 +28,10 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 
 ## 限制
 在彩色單幀上測的，三幀版沒測過。
+
+## 缺什麼
+- 原因：五個點的彩色單幀模型，`src/train.py` 只支援三幀灰階、960、YOLO11s、兩個端點。逐張成績在 `data/scores.csv`。
+- 怎麼補：請 Bongo 上傳筆電上的 `yolo_exp/persistent/pts_v9/dataset_pts9`（902 張彩色圖），五個點可用 `code/make_5pt.py` 由兩端點算出；權重請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

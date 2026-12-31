@@ -1,66 +1,150 @@
-名稱,舊名,權重,SHA256,練過val,說明
-v1,v1,v1.pt,d563b097409e7402495a1bece91405e304736d292855a9ed957e85730f72212b,,三幀輸入
-v1.2,v1.2,v1.2.pt,3b701c97b920e8e1ab86906c7403d69088c40859da5dd8603687c13813c82997,,加網路影片
-v1.2.5,v1.2.5,v1.2.5.pt,274ca4ad8e51de2389b97406b4938d520fa1afc400a3a51536ce0cec3cb8ad7c,,加靜止樣本
-v1.5,v1.5,v1.5.pt,9a99402bdbfdd87ff835d18dc26c0b215cddad70aa4c7074a1522f7c679d1135,,現用；E-34 的配方，seed 3
-v1lite,v1lite,v1lite.pt,42f298371f0ba5c3e3707f7a26caa524dbc7c1de26c80b3fc6d4ab727f37750a,,yolo11n 輕量版
-E-20_finetune_bw_s2,bw_s2,E-20_finetune_bw_s2.pt,3fd5e80911c037fcf321f083b0f330b6372a9000a341a16da497695465f1cc60,,從 E-23_auto 續練 9 輪，加黑白物體增強
-E-20_finetune_bw_s2e3,bw_s2e3,,,,第 3 輪，沒有留權重
-E-20_finetune_bw_s2e6,bw_s2e6,,,,第 6 輪，沒有留權重
-E-20_finetune_bw_s3,bw_s3,E-20_finetune_bw_s3.pt,85781ba6540f8b13aeee9960885abe4b63e0865e2deca1806c86b1ea92191eee,,從 E-23_auto 續練 9 輪，加黑白物體增強
-E-20_finetune_bw_s3e3,bw_s3e3,,,,第 3 輪，沒有留權重
-E-20_finetune_bw_s3e6,bw_s3e6,,,,第 6 輪，沒有留權重
-E-20_scratch_bw_s2,sb_s2,E-20_scratch_bw_s2.pt,8cf4ce15604e58a77c1a8aeae6b3b688ad03a39a0d9f001ff6775e5bd6eb25b9,,從頭練 44 輪，加黑白物體增強
-E-20_scratch_bw_s2e42,sb_s2e42,,,,第 42 輪，沒有留權重
-E-20_scratch_bw_s2e43,sb_s2e43,,,,第 43 輪，沒有留權重
-E-20_scratch_bw_s3,sb_s3,E-20_scratch_bw_s3.pt,127a5bc0385931af0cdfc4fc8536fb4e5d3d31e41e2f9200d1c25f53b498e227,,從頭練 44 輪，加黑白物體增強
-E-20_scratch_bw_s3e42,sb_s3e42,,,,第 42 輪，沒有留權重
-E-20_scratch_bw_s3e43,sb_s3e43,,,,第 43 輪，沒有留權重
-E-29_finetune_s2,co_s2,E-29_finetune_s2.pt,9c4a77c29e2118208cfdcd880e03e2cab6a885469c145c61b88803fc203dd705,,從 E-23_auto 續練 9 輪，不加新圖（對照）
-E-29_finetune_s2e3,co_s2e3,,,,第 3 輪，沒有留權重
-E-29_finetune_s2e6,co_s2e6,,,,第 6 輪，沒有留權重
-E-29_finetune_s3,co_s3,E-29_finetune_s3.pt,44207bd6c48e55e627f0706d3c07b11efcabb38ea0cc43017fd468cb27e2774f,,從 E-23_auto 續練 9 輪，不加新圖（對照）
-E-29_finetune_s3e3,co_s3e3,,,,第 3 輪，沒有留權重
-E-29_finetune_s3e6,co_s3e6,,,,第 6 輪，沒有留權重
-E-29_finetune_short_s2,cs_s2,E-29_finetune_short_s2.pt,f6fe41476bfcd119ace231ce75cb8129deb8cbb297cee7358ce51f42c1c97c6e,,續練 9 輪，加全部短槳圖
-E-29_finetune_short_s2e3,cs_s2e3,,,,第 3 輪，沒有留權重
-E-29_finetune_short_s2e6,cs_s2e6,,,,第 6 輪，沒有留權重
-E-29_finetune_short_s3,cs_s3,E-29_finetune_short_s3.pt,cabf6f1e2009aa1788cd02cb79ba7b111e94eaee57e58b1001bbb22d4017b75d,,續練 9 輪，加全部短槳圖
-E-29_finetune_short_s3e3,cs_s3e3,,,,第 3 輪，沒有留權重
-E-29_finetune_short_s3e6,cs_s3e6,,,,第 6 輪，沒有留權重
-E-29_finetune_moving_s2,nt_s2,E-29_finetune_moving_s2.pt,4b4dc82e1892cd19f741842b418d59042dfda695a52c08e0a812a9fe4932ecf0,,續練 9 輪，只加在動的短槳圖
-E-29_finetune_moving_s2e3,nt_s2e3,,,,第 3 輪，沒有留權重
-E-29_finetune_moving_s2e6,nt_s2e6,,,,第 6 輪，沒有留權重
-E-29_finetune_moving_s3,nt_s3,E-29_finetune_moving_s3.pt,3fff20c345988a2ada10cdeca7098ac3f17e69ffdbab0ca5391dfdb1a36da480,,續練 9 輪，只加在動的短槳圖
-E-29_finetune_moving_s3e3,nt_s3e3,,,,第 3 輪，沒有留權重
-E-29_finetune_moving_s3e6,nt_s3e6,,,,第 6 輪，沒有留權重
-E-29_finetune_still_s2,ot_s2,E-29_finetune_still_s2.pt,403a8e8aa19d83e2f75bcd084aeec2ee53da9d486c0f511a0e3df40878313158,,續練 9 輪，只加靜止複製的短槳圖
-E-29_finetune_still_s2e3,ot_s2e3,,,,第 3 輪，沒有留權重
-E-29_finetune_still_s2e6,ot_s2e6,,,,第 6 輪，沒有留權重
-E-29_scratch_moving_s2,sn_s2,E-29_scratch_moving_s2.pt,6b54ca1ce5225c36156f191c089bfa291b9e8691c8b8162d3f3eee8fe75e068d,,從頭練 42 輪，加在動的短槳圖
-E-29_scratch_moving_s2e40,sn_s2e40,,,,第 40 輪，沒有留權重
-E-29_scratch_moving_s2e41,sn_s2e41,,,,第 41 輪，沒有留權重
-E-29_scratch_moving_s3,sn_s3,E-29_scratch_moving_s3.pt,ad995c09a64e6c88c1c2fd4fd33383ce2f6dc86a8c5b851b1732df667d86d5a1,,從頭練 42 輪，加在動的短槳圖
-E-29_scratch_moving_s3e40,sn_s3e40,,,,第 40 輪，沒有留權重
-E-29_scratch_moving_s3e41,sn_s3e41,,,,第 41 輪，沒有留權重
-E-29_scratch_moving_more_s2,sc_s2,E-29_scratch_moving_more_s2.pt,bdf17e8686dc11eb491502c2c577fb6044408f7b5e516b36b228b7bbbade9c11,,從 E-29_scratch_moving 再續練 9 輪
-E-29_scratch_moving_more_s2e3,sc_s2e3,,,,第 3 輪，沒有留權重
-E-29_scratch_moving_more_s2e6,sc_s2e6,,,,第 6 輪，沒有留權重
-E-29_scratch_moving_more_s3,sc_s3,E-29_scratch_moving_more_s3.pt,528707267566922b892fce2c428478acbda377b98427010a93bed99df02ca351,,從 E-29_scratch_moving 再續練 9 輪
-E-29_scratch_moving_more_s3e3,sc_s3e3,,,,第 3 輪，沒有留權重
-E-29_scratch_moving_more_s3e6,sc_s3e6,,,,第 6 輪，沒有留權重
-E-23_auto_s2,hb_s2,E-23_auto_s2.pt,ce21b90af1fc7b30360e3b2c50e0cfc508e5e479e792eba5493894d8c35b9228,,從頭練 44 輪，人工加自動標註
-E-23_auto_s3,hb_s3,E-23_auto_s3.pt,4ddb2cd4bc177589be53afe2167d2955d2554cd4336183d8caf6a6f0901f0cf2,,從頭練 44 輪，人工加自動標註
-E-23_demo_s4,lz_s4,E-23_demo_s4.pt,62d6a38d72d6a864ff271fbe7063fdaf0156dd6ffaae291a8d1177216f934655,是,展示用，訓練圖含考題影片
-E-23_demo_nano_s2,ng_s2,E-23_demo_nano_s2.pt,c0e225d8b2f84bb7698e1884cdd28265dde13f06e7fb8a2a19152b2f9f21c2ec,是,展示用的 yolo11n 版，訓練圖含考題影片
-E-28_a_s2,A,,,,續練 10 輪，凍結前 10 層，lr 0.0005；從 E-23_auto_s3 開始
-E-28_b_s2,B,,,,同 A，不凍結；從 E-23_auto_s3 開始
-E-28_c_s2,C,,,,同 A，lr 0.002；從 E-23_auto_s3 開始
-E-28_d_s2,D,,,,同 C，加快速回槳的圖；從 E-23_auto_s3 開始
-E-28_e_s2,E,,,,同 C，新圖只有快速回槳；從 E-23_auto_s3 開始
-E-28_g_s2,G,,,,同 D，再加一批圖（代號 m）；從 E-23_auto_s3 開始
-E-28_b_mix30_s2,B3,,,,權重平均：E-23_auto_s3 和 E-28_b_s2，後者占 30%（由代號推測）
-E-28_b_mix50_s2,B5,,,,權重平均：E-23_auto_s3 和 E-28_b_s2，後者占 50%（由代號推測）
-E-28_c_mix30_s2,C3,,,,權重平均：E-23_auto_s3 和 E-28_c_s2，後者占 30%（由代號推測）
-E-28_c_mix50_s2,C5,,,,權重平均：E-23_auto_s3 和 E-28_c_s2，後者占 50%（由代號推測）
-E-28_d_backup_s2,hb+D,,,,兩個模型：用 E-23_auto_s3，漏抓時改用 E-28_d_s2
+名稱,舊名,權重,SHA256,練過val,輸入,說明
+v0,senior_repro_s3_ep94,v0.pt,9a740cdef96ff134e852f392946607f2176e30df0dae553e434351c55174376e,,彩色 640，只有框,學長姊方法的框模型，E-01，第 94 輪
+v0.5,pts9l_AC_s2_ep94,v0.5.pt,56533d442d66f9a524a349f25295de4a6e52648f1dab1636e795aaa6b96d5581,,彩色 640,端點模型，E-02 的動態模糊＋σ＋pose，第 94 輪
+v0.7,pts9n_AC960_s2_ep92,v0.7.pt,677a65f500d9e1605aa3de5d8506cb8a7651d34ae6a119c07af03800eabe9312,,彩色 960,提高解析度，E-03，第 92 輪
+v1,v1,v1.pt,d563b097409e7402495a1bece91405e304736d292855a9ed957e85730f72212b,,,三幀輸入
+v1.2,v1.2,v1.2.pt,3b701c97b920e8e1ab86906c7403d69088c40859da5dd8603687c13813c82997,,,加網路影片
+v1.2.5,v1.2.5,v1.2.5.pt,274ca4ad8e51de2389b97406b4938d520fa1afc400a3a51536ce0cec3cb8ad7c,,,加靜止樣本
+v1.5,v1.5,v1.5.pt,9a99402bdbfdd87ff835d18dc26c0b215cddad70aa4c7074a1522f7c679d1135,,,現用；E-34 的配方，seed 3
+v1lite,v1lite,v1lite.pt,42f298371f0ba5c3e3707f7a26caa524dbc7c1de26c80b3fc6d4ab727f37750a,,,yolo11n 輕量版
+E-20_finetune_bw_s2,bw_s2,E-20_finetune_bw_s2.pt,3fd5e80911c037fcf321f083b0f330b6372a9000a341a16da497695465f1cc60,,,從 E-23_auto 續練 9 輪，加黑白物體增強
+E-20_finetune_bw_s2e3,bw_s2e3,,,,,第 3 輪，沒有留權重
+E-20_finetune_bw_s2e6,bw_s2e6,,,,,第 6 輪，沒有留權重
+E-20_finetune_bw_s3,bw_s3,E-20_finetune_bw_s3.pt,85781ba6540f8b13aeee9960885abe4b63e0865e2deca1806c86b1ea92191eee,,,從 E-23_auto 續練 9 輪，加黑白物體增強
+E-20_finetune_bw_s3e3,bw_s3e3,,,,,第 3 輪，沒有留權重
+E-20_finetune_bw_s3e6,bw_s3e6,,,,,第 6 輪，沒有留權重
+E-20_scratch_bw_s2,sb_s2,E-20_scratch_bw_s2.pt,8cf4ce15604e58a77c1a8aeae6b3b688ad03a39a0d9f001ff6775e5bd6eb25b9,,,從頭練 44 輪，加黑白物體增強
+E-20_scratch_bw_s2e42,sb_s2e42,,,,,第 42 輪，沒有留權重
+E-20_scratch_bw_s2e43,sb_s2e43,,,,,第 43 輪，沒有留權重
+E-20_scratch_bw_s3,sb_s3,E-20_scratch_bw_s3.pt,127a5bc0385931af0cdfc4fc8536fb4e5d3d31e41e2f9200d1c25f53b498e227,,,從頭練 44 輪，加黑白物體增強
+E-20_scratch_bw_s3e42,sb_s3e42,,,,,第 42 輪，沒有留權重
+E-20_scratch_bw_s3e43,sb_s3e43,,,,,第 43 輪，沒有留權重
+E-29_finetune_s2,co_s2,E-29_finetune_s2.pt,9c4a77c29e2118208cfdcd880e03e2cab6a885469c145c61b88803fc203dd705,,,從 E-23_auto 續練 9 輪，不加新圖（對照）
+E-29_finetune_s2e3,co_s2e3,,,,,第 3 輪，沒有留權重
+E-29_finetune_s2e6,co_s2e6,,,,,第 6 輪，沒有留權重
+E-29_finetune_s3,co_s3,E-29_finetune_s3.pt,44207bd6c48e55e627f0706d3c07b11efcabb38ea0cc43017fd468cb27e2774f,,,從 E-23_auto 續練 9 輪，不加新圖（對照）
+E-29_finetune_s3e3,co_s3e3,,,,,第 3 輪，沒有留權重
+E-29_finetune_s3e6,co_s3e6,,,,,第 6 輪，沒有留權重
+E-29_finetune_short_s2,cs_s2,E-29_finetune_short_s2.pt,f6fe41476bfcd119ace231ce75cb8129deb8cbb297cee7358ce51f42c1c97c6e,,,續練 9 輪，加全部短槳圖
+E-29_finetune_short_s2e3,cs_s2e3,,,,,第 3 輪，沒有留權重
+E-29_finetune_short_s2e6,cs_s2e6,,,,,第 6 輪，沒有留權重
+E-29_finetune_short_s3,cs_s3,E-29_finetune_short_s3.pt,cabf6f1e2009aa1788cd02cb79ba7b111e94eaee57e58b1001bbb22d4017b75d,,,續練 9 輪，加全部短槳圖
+E-29_finetune_short_s3e3,cs_s3e3,,,,,第 3 輪，沒有留權重
+E-29_finetune_short_s3e6,cs_s3e6,,,,,第 6 輪，沒有留權重
+E-29_finetune_moving_s2,nt_s2,E-29_finetune_moving_s2.pt,4b4dc82e1892cd19f741842b418d59042dfda695a52c08e0a812a9fe4932ecf0,,,續練 9 輪，只加在動的短槳圖
+E-29_finetune_moving_s2e3,nt_s2e3,,,,,第 3 輪，沒有留權重
+E-29_finetune_moving_s2e6,nt_s2e6,,,,,第 6 輪，沒有留權重
+E-29_finetune_moving_s3,nt_s3,E-29_finetune_moving_s3.pt,3fff20c345988a2ada10cdeca7098ac3f17e69ffdbab0ca5391dfdb1a36da480,,,續練 9 輪，只加在動的短槳圖
+E-29_finetune_moving_s3e3,nt_s3e3,,,,,第 3 輪，沒有留權重
+E-29_finetune_moving_s3e6,nt_s3e6,,,,,第 6 輪，沒有留權重
+E-29_finetune_still_s2,ot_s2,E-29_finetune_still_s2.pt,403a8e8aa19d83e2f75bcd084aeec2ee53da9d486c0f511a0e3df40878313158,,,續練 9 輪，只加靜止複製的短槳圖
+E-29_finetune_still_s2e3,ot_s2e3,,,,,第 3 輪，沒有留權重
+E-29_finetune_still_s2e6,ot_s2e6,,,,,第 6 輪，沒有留權重
+E-29_scratch_moving_s2,sn_s2,E-29_scratch_moving_s2.pt,6b54ca1ce5225c36156f191c089bfa291b9e8691c8b8162d3f3eee8fe75e068d,,,從頭練 42 輪，加在動的短槳圖
+E-29_scratch_moving_s2e40,sn_s2e40,,,,,第 40 輪，沒有留權重
+E-29_scratch_moving_s2e41,sn_s2e41,,,,,第 41 輪，沒有留權重
+E-29_scratch_moving_s3,sn_s3,E-29_scratch_moving_s3.pt,ad995c09a64e6c88c1c2fd4fd33383ce2f6dc86a8c5b851b1732df667d86d5a1,,,從頭練 42 輪，加在動的短槳圖
+E-29_scratch_moving_s3e40,sn_s3e40,,,,,第 40 輪，沒有留權重
+E-29_scratch_moving_s3e41,sn_s3e41,,,,,第 41 輪，沒有留權重
+E-29_scratch_moving_more_s2,sc_s2,E-29_scratch_moving_more_s2.pt,bdf17e8686dc11eb491502c2c577fb6044408f7b5e516b36b228b7bbbade9c11,,,從 E-29_scratch_moving 再續練 9 輪
+E-29_scratch_moving_more_s2e3,sc_s2e3,,,,,第 3 輪，沒有留權重
+E-29_scratch_moving_more_s2e6,sc_s2e6,,,,,第 6 輪，沒有留權重
+E-29_scratch_moving_more_s3,sc_s3,E-29_scratch_moving_more_s3.pt,528707267566922b892fce2c428478acbda377b98427010a93bed99df02ca351,,,從 E-29_scratch_moving 再續練 9 輪
+E-29_scratch_moving_more_s3e3,sc_s3e3,,,,,第 3 輪，沒有留權重
+E-29_scratch_moving_more_s3e6,sc_s3e6,,,,,第 6 輪，沒有留權重
+E-23_auto_s2,hb_s2,E-23_auto_s2.pt,ce21b90af1fc7b30360e3b2c50e0cfc508e5e479e792eba5493894d8c35b9228,,,從頭練 44 輪，人工加自動標註
+E-23_auto_s3,hb_s3,E-23_auto_s3.pt,4ddb2cd4bc177589be53afe2167d2955d2554cd4336183d8caf6a6f0901f0cf2,,,從頭練 44 輪，人工加自動標註
+E-23_demo_s4,lz_s4,E-23_demo_s4.pt,62d6a38d72d6a864ff271fbe7063fdaf0156dd6ffaae291a8d1177216f934655,是,,展示用，訓練圖含考題影片
+E-23_demo_nano_s2,ng_s2,E-23_demo_nano_s2.pt,c0e225d8b2f84bb7698e1884cdd28265dde13f06e7fb8a2a19152b2f9f21c2ec,是,,展示用的 yolo11n 版，訓練圖含考題影片
+E-28_a_s2,A,E-28_a_s2.pt,a3e8b57a1c5baeacc641297529d3fa2af7bb2558ff786d94e61207cc3a80b15c,,,續練 10 輪，凍結前 10 層，lr 0.0005；從 E-23_auto_s3 開始
+E-28_b_s2,B,E-28_b_s2.pt,ef19e49f0a576b2bc09372ba91da78c31f0e24afbdd96022f98f3c7aca63a48e,,,同 A，不凍結；從 E-23_auto_s3 開始
+E-28_c_s2,C,E-28_c_s2.pt,adb6d57aebf0644b9853a9a47810047fd17c036950ffd7496226769143dbdb51,,,同 A，lr 0.002；從 E-23_auto_s3 開始
+E-28_d_s2,D,E-28_d_s2.pt,a16def7f1860e64d4a1db31542f1fc740316f1dcf7cba7bd7410214aeed11aed,,,同 C，加快速回槳的圖；從 E-23_auto_s3 開始
+E-28_e_s2,E,E-28_e_s2.pt,0d1380528490b09e8353ba22ff0262985a7f863359b45a0fa6bbcb9f67f67e46,,,同 C，新圖只有快速回槳；從 E-23_auto_s3 開始
+E-28_g_s2,G,E-28_g_s2.pt,a34f1f5bf6ff9451dfa016dacfdecd9c9ae7694d000f6c1f778420633d097bf3,,,同 D，再加一批圖（代號 m）；從 E-23_auto_s3 開始
+E-28_b_mix30_s2,B3,E-28_b_mix30_s2.pt,676087a67fa17b49e8714a86a8141b8ec65c9ff57b9a631f6eb1a55e6aa7f296,,,權重平均：E-23_auto_s3 和 E-28_b_s2，後者占 30%
+E-28_b_mix50_s2,B5,E-28_b_mix50_s2.pt,90d3cd28547a3e8bc93845fc077ca1050bf46b32cd619fec8ac4c2ac4e3cf3ba,,,權重平均：E-23_auto_s3 和 E-28_b_s2，後者占 50%
+E-28_c_mix30_s2,C3,E-28_c_mix30_s2.pt,9640a4c6d1751f792e89151c98c5ebd51bcfc7e5a7604e580725b65a8540bddf,,,權重平均：E-23_auto_s3 和 E-28_c_s2，後者占 30%
+E-28_c_mix50_s2,C5,E-28_c_mix50_s2.pt,c3b4107caf920c17f2391626f7eef0832e75ea457810ce9ef8c679c3a3895790,,,權重平均：E-23_auto_s3 和 E-28_c_s2，後者占 50%
+E-28_d_backup_s2,hb+D,,,,,兩個模型：用 E-23_auto_s3，漏抓時改用 E-28_d_s2
+E-02_baseline_s2,pts9f_base_s2,E-02_baseline_s2.pt,4fe2171ab72564e3c442c4f427706ba33f38ebd2b0ec73edb2b8e3609f225252,,彩色 640,不改損失與增強（對照），是哪一輪沒有紀錄
+E-02_sigma_s2,pts9h_sigma_s2,E-02_sigma_s2.pt,3958db196e60ecf3b1b97ccca2a36c1cb0daadda48e7370f7ac64439abf1e186,,彩色 640,只加關鍵點損失 σ 0.05，是哪一輪沒有紀錄
+E-03_size960_s2e86,pts9n_AC960_s2_ep86,E-03_size960_s2e86.pt,4cfc7f0cd8f764f1c7ed774d8d415f89adc7f67fa60cb15b8705611b30330cf5,,彩色 960,輸入 960，第 86 輪
+E-03_size960_s2e88,pts9n_AC960_s2_ep88,E-03_size960_s2e88.pt,5976e5c3475fec126b0e53250fa83ec00e22a523020c575137baa2206f52b0f2,,彩色 960,輸入 960，第 88 輪
+E-03_size960_s2e90,pts9n_AC960_s2_ep90,E-03_size960_s2e90.pt,b8c7449db5f86958582b205fd52ced0edc886bfdf1e0e0fb70e9b8cfbe23cc45,,彩色 960,輸入 960，第 90 輪
+E-03_size960_s2e94,pts9n_AC960_s2_ep94,E-03_size960_s2e94.pt,22b8aad7740150dc4c02a7b719a66e999aec31eaa74e60c4dfd5a13b31767019,,彩色 960,輸入 960，第 94 輪
+E-03_size960_s2e96,pts9n_AC960_s2_ep96,E-03_size960_s2e96.pt,a748111b6e9c63fb59acbc9606ff00acf1bf6962f1f5ceba52005f315854e791,,彩色 960,輸入 960，第 96 輪
+E-03_size960_s2e98,pts9n_AC960_s2_ep98,E-03_size960_s2e98.pt,ee3162773f49afa72d880eeb08942ee1a52c8a0d5e44d8afafb1a52d430a02f5,,彩色 960,輸入 960，第 98 輪
+E-03_size960_s3e86,pts9n_AC960_s3_ep86,E-03_size960_s3e86.pt,8b35a80d4c95d3802d4cba622975ecae0c1c3562d9d33bfb5c04df43ac6db9e7,,彩色 960,輸入 960，第 86 輪
+E-03_size960_s3e88,pts9n_AC960_s3_ep88,E-03_size960_s3e88.pt,d3ed7068d29f2495d4f99114faa22148872f4bb15f015c0580d46e0fce42695c,,彩色 960,輸入 960，第 88 輪
+E-03_size960_s3e90,pts9n_AC960_s3_ep90,E-03_size960_s3e90.pt,defb522e0b896072105753345b582b5dcf942bf4179b519f60515157bb92c61f,,彩色 960,輸入 960，第 90 輪
+E-03_size960_s3e92,pts9n_AC960_s3_ep92,E-03_size960_s3e92.pt,8edb25945f741d44125a0b1c9e1513b32d575ffbf6534346ee49b5f0b135f36d,,彩色 960,輸入 960，第 92 輪
+E-03_size960_s3e94,pts9n_AC960_s3_ep94,E-03_size960_s3e94.pt,e8fd4a55eac75e262f4b355b7b62a6734e47bd936f467169f65a1e605f4b0dcb,,彩色 960,輸入 960，第 94 輪
+E-03_size960_s3e96,pts9n_AC960_s3_ep96,E-03_size960_s3e96.pt,3a5924d2e515afc53068c06bc6a83e85c80794148e8f3e903a7f5b27de7cf115,,彩色 960,輸入 960，第 96 輪
+E-03_size960_s3e98,pts9n_AC960_s3_ep98,E-03_size960_s3e98.pt,913b08a77ac96594c1207ff9121169b5877719a746136cfce374359afe01b8c0,,彩色 960,輸入 960，第 98 輪
+E-05_plain_s1e86,pts9p_3f960_s1_ep86,E-05_plain_s1e86.pt,c8fe10300d11d1c5c1488e2a594faab66f2f0a7fcfd4febd3e68dca63118474f,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 86 輪
+E-05_plain_s1e88,pts9p_3f960_s1_ep88,E-05_plain_s1e88.pt,54d0af5a8232b00cd737fe8984bbe8ed155126c1c224142d8facd158bb1f5073,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 88 輪
+E-05_plain_s1e90,pts9p_3f960_s1_ep90,E-05_plain_s1e90.pt,a4e1d1bf76f4d1547e2c8b5a8c7e376c6814318b9ddb8688663b2adf215ac8ee,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 90 輪
+E-05_plain_s1e92,pts9p_3f960_s1_ep92,E-05_plain_s1e92.pt,ad060912cf358ef998623fd2b0b448f93096f372d026cf3332e6d5c22e578469,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 92 輪
+E-05_plain_s1e94,pts9p_3f960_s1_ep94,E-05_plain_s1e94.pt,2607236f01375903a42d92738ec4f6dc41d5c1079cfe77261e21f1db8ecf469a,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 94 輪
+E-05_plain_s1e96,pts9p_3f960_s1_ep96,E-05_plain_s1e96.pt,889de04f9ec35d622a86a7f3c07364baf4d66cac6880d337e744acc0ec6e6329,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 96 輪
+E-05_plain_s1e98,pts9p_3f960_s1_ep98,E-05_plain_s1e98.pt,ba4f8395d62c8c8bc0ba1034d5e6df11dec2b3d7834ffb3fc90aabdddcec1ac5,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 98 輪
+E-05_plain_s2e86,pts9p_3f960_s2_ep86,E-05_plain_s2e86.pt,ff327b02e1ef9619ea674d8c76e9e324cf57d6521e0226cbe216062bed7cc16e,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 86 輪
+E-05_plain_s2e88,pts9p_3f960_s2_ep88,E-05_plain_s2e88.pt,be797d84e68b5135b568af3b70d5c8ac55d24bf8d50eac916a1606628959fde7,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 88 輪
+E-05_plain_s2e90,pts9p_3f960_s2_ep90,E-05_plain_s2e90.pt,43a7f7279e51759e0cff59da4ab23a51e6767e3c170a5cc9bc461dd0a3cc8b18,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 90 輪
+E-05_plain_s2e92,pts9p_3f960_s2_ep92,E-05_plain_s2e92.pt,b0cdad4e631551b4c325f9cfb3621e374c7d6045952339136906a1c312d86ac7,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 92 輪
+E-05_plain_s2e94,pts9p_3f960_s2_ep94,E-05_plain_s2e94.pt,ee86192adf267b8c6bbc76337dd515b56dfa2a8d4495a822029f9795e0346b7b,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 94 輪
+E-05_plain_s2e96,pts9p_3f960_s2_ep96,E-05_plain_s2e96.pt,4077d9a5a338444c11321d7c22a3f572c27e0e7cb22647b6c555bf7d52364f13,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 96 輪
+E-05_plain_s2e98,pts9p_3f960_s2_ep98,E-05_plain_s2e98.pt,9b20f335ab8ec4332fcdc87a623c74f42fea459d111f5a7e2a6ca3e8d853a20c,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 98 輪
+E-05_plain_s3e86,pts9p_3f960_s3_ep86,E-05_plain_s3e86.pt,9a03ebb0138075000347e694c29427cf81cf6c0bfdc94a48ed3fd1e0b918043d,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 86 輪
+E-05_plain_s3e88,pts9p_3f960_s3_ep88,E-05_plain_s3e88.pt,b1c761741b92b9360344b8db3fcc24b1e03f7b2d7e670e762b07f3b1d780cd8e,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 88 輪
+E-05_plain_s3e90,pts9p_3f960_s3_ep90,E-05_plain_s3e90.pt,0c858a9607557d7aec8d5f4b36da6fa3e9bfb5f3b28806be0d590882e9f14bc6,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 90 輪
+E-05_plain_s3e92,pts9p_3f960_s3_ep92,E-05_plain_s3e92.pt,192e530f75b62e9805e22ef9df8deedaec1a15883df33d32137982830481d54e,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 92 輪
+E-05_plain_s3e94,pts9p_3f960_s3_ep94,E-05_plain_s3e94.pt,e7529f244934508fdf7e35415c7cc1afae92fb03add7cd2fe5a01474b79964df,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 94 輪
+E-05_plain_s3e96,pts9p_3f960_s3_ep96,E-05_plain_s3e96.pt,2c1681a08c0cb0ee35c294361a5cc903bd65307f1fe70b5a56fb3388373ec1ea,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 96 輪
+E-05_plain_s3e98,pts9p_3f960_s3_ep98,E-05_plain_s3e98.pt,8a0289d1a9a9b584bfe1133b407532047962ee5cc020ed7f058fd9a5beb74142,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 98 輪
+E-05_plain_s4e86,pts9p_3f960_s4_ep86,E-05_plain_s4e86.pt,3217b6501695c4e4e8674e2943d9faf7c3bb2c762cf3c491113c79a0390f11ec,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 86 輪
+E-05_plain_s4e88,pts9p_3f960_s4_ep88,E-05_plain_s4e88.pt,2f29367dec2e1b04d0e85def4aaa16913ed36cc99d83b3e5286df04e1929957d,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 88 輪
+E-05_plain_s4e90,pts9p_3f960_s4_ep90,E-05_plain_s4e90.pt,7807aca7ba730dc4347585f25c03dacec7f4a02d36cd1c0f7069b855f66ed3fc,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 90 輪
+E-05_plain_s4e92,pts9p_3f960_s4_ep92,E-05_plain_s4e92.pt,ec64b196760eceb73eb6d82e0b9ba036f4d5a78e59d052c757ca647b85f4d276,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 92 輪
+E-05_plain_s4e94,pts9p_3f960_s4_ep94,E-05_plain_s4e94.pt,a21f762ba788585b2995d97b96c56f6881e535588c2dd3d6f48f574e8c059842,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 94 輪
+E-05_plain_s4e96,pts9p_3f960_s4_ep96,E-05_plain_s4e96.pt,dc8186ef8766178d93a761c7b816d1da67c5d7bae8f5f6b6597e22cb722982e0,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 96 輪
+E-05_plain_s4e98,pts9p_3f960_s4_ep98,E-05_plain_s4e98.pt,e495e2af82ec444eb45c99d69dbc3438a75d836303282a9c05bde9e9d65968b8,,,三幀灰階，不對調前後幀；也是 E-04 的三幀灰階組，第 98 輪
+E-05_swap_s1e86,pts9s_swap960_s1_ep86,E-05_swap_s1e86.pt,853628aca0353078de084bd695388df250e2286cd77049bd4bb8799c2a2d5e8d,,,三幀灰階，隨機對調前後幀，第 86 輪
+E-05_swap_s1e88,pts9s_swap960_s1_ep88,E-05_swap_s1e88.pt,d07ffb7699496b2a7738775ec88568dff4f79f6c56a191fa60e9146dd913524a,,,三幀灰階，隨機對調前後幀，第 88 輪
+E-05_swap_s1e90,pts9s_swap960_s1_ep90,E-05_swap_s1e90.pt,916e3ea6271ab933b384478bb56c13290fb9ab6eaf24722b1baee863e009f385,,,三幀灰階，隨機對調前後幀，第 90 輪
+E-05_swap_s1e92,pts9s_swap960_s1_ep92,E-05_swap_s1e92.pt,51d61788f76c41490c9f4338e9a629b5cdca309ed89bfeba02ac178a20becf94,,,三幀灰階，隨機對調前後幀，第 92 輪
+E-05_swap_s1e94,pts9s_swap960_s1_ep94,E-05_swap_s1e94.pt,8d667b8d39c6cf7221fb943dafdd55fa8f37168c554e05c51535a37590d3eb92,,,三幀灰階，隨機對調前後幀，第 94 輪
+E-05_swap_s1e98,pts9s_swap960_s1_ep98,E-05_swap_s1e98.pt,d5a1640982f87488971ac6d00fb6b2540279eb83cf691a1eae81cf9cd5918943,,,三幀灰階，隨機對調前後幀，第 98 輪
+E-05_swap_s2e86,pts9s_swap960_s2_ep86,E-05_swap_s2e86.pt,37fa335498fb08fe77be565744093becb8e9f2eb205fb5db0d7a983e93b1edce,,,三幀灰階，隨機對調前後幀，第 86 輪
+E-05_swap_s2e88,pts9s_swap960_s2_ep88,E-05_swap_s2e88.pt,3549846c8bd4605f9122785ddc9e4368256e4a3563a2e30a472634822592b74a,,,三幀灰階，隨機對調前後幀，第 88 輪
+E-05_swap_s2e90,pts9s_swap960_s2_ep90,E-05_swap_s2e90.pt,147cc6e1649c103005a27017843239be424d93721ea66490c3b8ea67a24aa852,,,三幀灰階，隨機對調前後幀，第 90 輪
+E-05_swap_s2e92,pts9s_swap960_s2_ep92,E-05_swap_s2e92.pt,dd5f58f57e82f467ed50e260a9d886138caec39477a7b2e7fd683adf0b03bc7a,,,三幀灰階，隨機對調前後幀，第 92 輪
+E-05_swap_s2e94,pts9s_swap960_s2_ep94,E-05_swap_s2e94.pt,d996c190b5393ab92e04d94ddf110f24d243a36286127de3eeb0f2280a849b68,,,三幀灰階，隨機對調前後幀，第 94 輪
+E-05_swap_s2e96,pts9s_swap960_s2_ep96,E-05_swap_s2e96.pt,8650677e9c906b5a357bfe6e17399319ab0f53e9b8172b5883e20596d96a1073,,,三幀灰階，隨機對調前後幀，第 96 輪
+E-05_swap_s2e98,pts9s_swap960_s2_ep98,E-05_swap_s2e98.pt,bfac2df10c6a576036b1c5dcc85494920c633928aed9b019fc85089c2b80661f,,,三幀灰階，隨機對調前後幀，第 98 輪
+E-05_swap_s3e86,pts9s_swap960_s3_ep86,E-05_swap_s3e86.pt,e13d9915ebb2dbedfef312237bfe43f1a26e87b575d0588961e1c6629eba30a8,,,三幀灰階，隨機對調前後幀，第 86 輪
+E-05_swap_s3e88,pts9s_swap960_s3_ep88,E-05_swap_s3e88.pt,84f580485e1083320ea1265d9de2cd850325d6fd01ab5ab83bc53071c36ed7a0,,,三幀灰階，隨機對調前後幀，第 88 輪
+E-05_swap_s3e90,pts9s_swap960_s3_ep90,E-05_swap_s3e90.pt,d3181ef3a022eda5af32308e9675120f31755fb11c532798dd92acc391b8a2e8,,,三幀灰階，隨機對調前後幀，第 90 輪
+E-05_swap_s3e92,pts9s_swap960_s3_ep92,E-05_swap_s3e92.pt,536afd247980cde8c986bc453ea39e22697f724f6167cd5ac99935aa29ea4a1e,,,三幀灰階，隨機對調前後幀，第 92 輪
+E-05_swap_s3e94,pts9s_swap960_s3_ep94,E-05_swap_s3e94.pt,512fe904c8337ff3a376706ef32debf7cd7841642e088a041c4ee7b2d7409191,,,三幀灰階，隨機對調前後幀，第 94 輪
+E-05_swap_s3e96,pts9s_swap960_s3_ep96,E-05_swap_s3e96.pt,ba62001ffa229c4ddd94f2c86dd00df2674d22e19d699d6d410e1a85ae9f093d,,,三幀灰階，隨機對調前後幀，第 96 輪
+E-05_swap_s3e98,pts9s_swap960_s3_ep98,E-05_swap_s3e98.pt,6b8da4316eb8a5a6e1a7bb307bc0a4c624a98805d6efcc7d40e99934888f5dae,,,三幀灰階，隨機對調前後幀，第 98 輪
+E-05_swap_s4e86,pts9s_swap960_s4_ep86,E-05_swap_s4e86.pt,f8b3edec865c4f7d5efb427d56446490b1a831d54f88352ebbf8d604175edeed,,,三幀灰階，隨機對調前後幀，第 86 輪
+E-05_swap_s4e88,pts9s_swap960_s4_ep88,E-05_swap_s4e88.pt,241e5a3748509e11bdbbf69f388d7cd9d8d67f67a9f549c3b87f0c1f1214eaf9,,,三幀灰階，隨機對調前後幀，第 88 輪
+E-05_swap_s4e90,pts9s_swap960_s4_ep90,E-05_swap_s4e90.pt,8db5f55a17fb02b189ecc1894fa2bb36aa594a1a7014253ade58f7d3dc472009,,,三幀灰階，隨機對調前後幀，第 90 輪
+E-05_swap_s4e92,pts9s_swap960_s4_ep92,E-05_swap_s4e92.pt,b7f89ca3a67d4e11d27ac99ad63a6b3fa6405db484d061c7cb98554def47b277,,,三幀灰階，隨機對調前後幀，第 92 輪
+E-05_swap_s4e94,pts9s_swap960_s4_ep94,E-05_swap_s4e94.pt,4470a40703b37c30e6eae6c7ef24ccf029957676b07b9276cbb2d860ac25c5d1,,,三幀灰階，隨機對調前後幀，第 94 輪
+E-05_swap_s4e96,pts9s_swap960_s4_ep96,E-05_swap_s4e96.pt,bb58b7abcadda659f85c86643515b8f256c01b0108826b0ff8e9e5f7730aeff0,,,三幀灰階，隨機對調前後幀，第 96 輪
+E-05_swap_s4e98,pts9s_swap960_s4_ep98,E-05_swap_s4e98.pt,3d1fa2c9a445e7c9dde23a6eca0e463b324487220ea9bb3c2310e7b5e1aa7ce5,,,三幀灰階，隨機對調前後幀，第 98 輪
+E-10_v12_s2e98,v12_3f960swap_s2_ep98,E-10_v12_s2e98.pt,2be852980da6ddea07fee1b26b518741953f1c782a3507238df7de9644e1a94b,,,加網路影片 1、2、5，第 98 輪
+E-10_v12_rerun_s2,v12_3f960swap_s2（筆電重練）,E-10_v12_rerun_s2.pt,03fd2df2c0695c0959f331834b4f851a055742933ec9ef743fd1f8de1023302e,,,同 E-10_v12，2026-12-14 在 Bongo 的筆電重練一次，最後一輪
+E-10_v12_rerun_s3,v12_3f960swap_s3（筆電重練）,E-10_v12_rerun_s3.pt,9da388285262b39905463a1a27ce0687b19d5672f37972cc7482d317eb421100,,,同 E-10_v12，2026-12-14 在 Bongo 的筆電重練一次，最後一輪
+E-10_v13_s2e98,v13_3f960swap_s2_ep98,E-10_v13_s2e98.pt,53d159c976c81bc295762197b08d4d09277a42732a26edf549318522523e9069,,,再加網路影片 3～7，第 98 輪；和 v1.2 同一個配方
+E-10_v13_s3e98,v13_3f960swap_s3_ep98,E-10_v13_s3e98.pt,7116eec0e273e0481aaa2d89af8623250ab536d8192add117a6df59cf53b2e2a,,,再加網路影片 3～7，第 98 輪；和 v1.2 同一個配方
+E-12_add136_s3e98,v15_s3_ep98,E-12_add136_s3e98.pt,934e5d16bc6955e6bdf66155c48b8e426625ab858265588e1d92b2efb14185ea,,,加 136 張靜止與短槳，第 98 輪；和 v1.2.5 同一個配方
+E-13_both_s2e98,v17_s2_ep98,E-13_both_s2e98.pt,01abc8590b2092b5808d9c3b16e5afdf8f235fc87876730f5ffccc166050ca55,,,136 張與片尾 61 張都加，第 98 輪
+E-13_both_s3e86,v17_s3_ep86,E-13_both_s3e86.pt,94b368bbe4f59e4599f90509553633c2cd3d7497dc3ea24e014b8afca8982439,,,136 張與片尾 61 張都加，第 86 輪
+E-18_background_s2e86,bg_s2_ep86,E-18_background_s2e86.pt,9897eb1580759f52b04f841dd25e1f658e3c41e187d77883fa85a2a3b7446b0c,,,加背景黑色物體增強，第 86 輪
+E-29_finetune_short_from3_s4,cb_s4,E-29_finetune_short_from3_s4.pt,12deefe1a47c58ba34e10bee7eda8a40802af72ec0d607c35ed329e04f14ac85,,,續練 9 輪，加全部短槳圖（推測，清單沒留下）；seed 4，從 E-23_auto_s3 開始
+sa_s2,sa_s2,sa_s2.pt,5ebe3269d294c14653a4e66c87585b028872f07180a31cfecb609b7e10e43a00,,,來歷不明：2026-12-25 從頭練 42 輪，訓練清單 list_sa_s2 沒有紀錄

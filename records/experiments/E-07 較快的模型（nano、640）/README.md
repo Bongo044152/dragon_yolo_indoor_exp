@@ -6,8 +6,7 @@ decision: D-20
 dataset: DS-v9
 seeds: 2
 alias: E6n、E7
-code: archive/report/e6_speed/scripts/run_e6.sh
-missing: 只留下 v1 與 v1lite 兩個權重；640 那組的權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 640 那組的權重、逐張成績
 ---
 ## 結論
 yolo11n 960 比 yolo11s 640 又快又準，是輕量版的首選。
@@ -30,6 +29,10 @@ yolo11n 960 比 yolo11s 640 又快又準，是輕量版的首選。
 
 ## 限制
 訓練環境不同（torch 2.11），沒有在同環境重訓 yolo11s 對照。
+
+## 缺什麼
+- 原因：圖都在，但 `src/train.py` 只支援三幀灰階、960、YOLO11s、兩個端點，不能指定 yolo11n 或 640。權重只留下 v1 與 v1lite。
+- 怎麼補：讓 `experiment.toml` 可以指定模型大小與輸入大小，再重練；當時的成績請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

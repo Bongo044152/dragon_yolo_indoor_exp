@@ -6,8 +6,7 @@ decision: D-10
 dataset: DS-v12
 seeds: 2
 alias: E3、v11、v_test
-code: archive/report/e3_newdata/scripts/run_e3.sh, archive/report/v12/scripts/build_vtest.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 片尾 61 張的圖與標註、v12 那次的成績
 ---
 ## 結論
 總分略差（1.61 → 1.64），T001、H01 也略差，當時沒採用。後來有了回槳考題才發現回槳變好：正確 40／32 → 50／51 張。
@@ -34,6 +33,10 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 ## 限制
 - 當時沒有回槳考題，只看總分就否決。後續驗證見 E-13。
 - 回槳考題的握把點法和訓練集不同，約差 5% 槳長，所以「正確 ≤4%」的張數不太可靠；E-13 改看整段的失敗率。
+
+## 缺什麼
+- 原因：片尾 61 張沒有收進任何圖包，不能重練。`data/scores.csv` 只有加在 v9 上的那次。
+- 怎麼補：61 張的圖與標註（舊資料夾 `new61_e3`）請 Bongo 在自己的電腦找，做成新的圖包；v12 那次的成績也一起找。
 
 ## 指令
 ```

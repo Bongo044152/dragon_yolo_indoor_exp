@@ -6,8 +6,7 @@ decision: D-06
 dataset: DS-v13
 seeds: 2
 alias: v14、ft_A、ft_B
-code: archive/analysis/train_static/build_stride.py, archive/analysis/train_static/eval_stride.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 間隔 ±2、±4 的訓練圖、權重、逐張成績
 ---
 ## 結論
 不能下結論：隨機間隔與三幀相同混在一起，對照組只評估一個 seed，而且「畫錯 35～58%」是拿舊模型的預測當答案算的，不可靠。
@@ -26,6 +25,10 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 
 ## 限制
 兩種間隔混在一起、對照不齊、判畫錯的答案有偏，所以分開重做：E-16、E-17。
+
+## 缺什麼
+- 原因：圖包裡只有間隔 ±1 的三幀圖，拉大間隔要從原始影片重抽。
+- 怎麼補：請 Bongo 提供原始影片，照 `code/build_stride.py` 重抽，做成新的圖包；成績請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

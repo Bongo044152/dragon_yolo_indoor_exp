@@ -6,8 +6,7 @@ decision: D-07
 dataset: DS-v15
 seeds: 2
 alias: aug_bg、bg_s2、bg_s3、第一版增強
-code: archive/analysis/train_static/aug_bg.py, archive/analysis/train_static/stripe_test.py, archive/analysis/train_static/review_aug.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 136 張的圖與標註、其他存檔、成績
 ---
 ## 結論
 只是把漏抓變成畫錯：L005 回槳漏抓 −10.3 個百分點，但畫錯 +7.2，正確沒有增加。背景黑色物體確實會干擾（抹掉後漏抓 65 → 32 次），但主因是槳變短。
@@ -35,3 +34,7 @@ L005 回槳常漏抓，槳後面剛好有黑色物體。是它們在干擾嗎？
 
 ## 限制
 三種效果加起來改動了 58% 的圖。是劑量太重還是內容不對，沒有分開測。
+
+## 缺什麼
+- 原因：用 DS-v15 練的，136 張沒有收進任何圖包；增強也沒有改寫成現在的格式。權重只有 E-18_background_s2e86。
+- 怎麼補：先補 DS-v15，再把 `code/aug_bg.py` 改寫成 transform；其他權重與成績請 Bongo 在自己的電腦找。

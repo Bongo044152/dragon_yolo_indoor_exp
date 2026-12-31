@@ -6,8 +6,7 @@ decision: D-04
 dataset: DS-v9
 seeds: 2
 alias: E0
-code: archive/report/results_v10/scripts/exp_imgsz.py, archive/report/results_v10/scripts/run_ac960.sh
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 彩色訓練圖
 ---
 ## 結論
 960 明顯較好：總分中位 3.58 → 2.53，T001 漏抓 3.0% → 1.5%。
@@ -26,6 +25,10 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 
 ## 限制
 同一次訓練不同 epoch 的 T001 分數在 2.5～7.5 之間跳，挑出來的最好權重有運氣成分。
+
+## 缺什麼
+- 原因：輸入是彩色單幀，`src/train.py` 只支援三幀灰階、960、YOLO11s、兩個端點。960 那組的權重與逐張成績都在（E-03_size960，seed 2 第 92 輪就是 v0.7）；640 那組在 E-02（`pts9l_AC`）。
+- 怎麼補：請 Bongo 上傳筆電上的 `yolo_exp/persistent/pts_v9/dataset_pts9`（902 張彩色圖）；要重練就讓 `src/train.py` 支援彩色單幀。
 
 ## 指令
 ```

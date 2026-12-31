@@ -6,8 +6,7 @@ decision: D-06
 dataset: DS-v13
 seeds: 2
 alias: st0、ttt0
-code: archive/analysis/train_v19/scratch.py, archive/analysis/metric/exam_val.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 間隔 ±2、±4 的訓練圖、權重、逐張成績
 ---
 ## 結論
 乾淨的基準下仍不過關，兩種都讓 L005 回槳明顯變差：v1.2 失敗 6.5／7.1%，隨機間隔 18.3／27.8%，20% 三幀相同 51.9／26.7%。
@@ -30,6 +29,10 @@ L005 回槳整段失敗率不變差，靜止片頭變好；T001、H01、教室�
 
 ## 限制
 三幀相同只測過 20% 的比例。
+
+## 缺什麼
+- 原因：拉大間隔的圖沒有收進圖包。三幀相同那組不缺圖，但沒有改寫成現在的格式。
+- 怎麼補：三幀相同：寫成 transform 並補 `experiment.toml` 就能重練。隨機間隔：先補 E-15 的圖。成績請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

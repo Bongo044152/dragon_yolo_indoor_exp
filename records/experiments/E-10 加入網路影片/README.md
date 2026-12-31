@@ -6,8 +6,8 @@ decision: D-11
 dataset: DS-v13
 seeds: 2
 alias: v12、v13
-code: archive/report/v12/scripts/build_v12.py, archive/report/v12/scripts/build_v13.py, archive/report/v12/scripts/eval_v13.py
-missing: 只留下 v1.2 的權重；其他權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+code: DS-v12 的 code/build_v12.py, DS-v13 的 code/build_v13.py
+missing: 大部分存檔的權重、逐張成績
 ---
 ## 結論
 沒看過的場景明顯變好：網路影片 3 在沒練過時總分 10.70 → 5.12、漏抓 5.2% → 0.1%，H01 2.27 → 1.82。再加 269 張後，T001、H01 沒有誤差 >5% 的畫面。
@@ -23,6 +23,10 @@ missing: 只留下 v1.2 的權重；其他權重與成績檔沒有搬到 Bongo �
 - v13 練過網路影片 3 的 89 張，那組之後不能當泛化。
 - v13 的 seed 4 是後來才補跑的，不在上面的總分裡。
 - 成績是當時的舊腳本練的，`experiment.toml` 是 2026-12-31 照腳本改寫，沒有重練過。DS-v9、DS-v12 的暖身略有不同：當時固定 3 輪，現在照更新次數換算約 6.6 與 3.5 輪。
+
+## 缺什麼
+- 原因：可以用 `experiment.toml` 重練，但當時的總分用了每次訓練最後 7 個存檔，現在只有 v1.2 與第 98 輪的 E-10_v12_s2e98、E-10_v13_s2e98、E-10_v13_s3e98，數字無法核對。E-10_v12_rerun 是後來在 Bongo 筆電重練的，不是當時那次。
+- 怎麼補：重練三組；或請 Bongo 在自己的電腦找其他存檔與逐張成績。
 
 ## 指令
 ```

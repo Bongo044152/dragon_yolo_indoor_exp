@@ -1,6 +1,6 @@
 """暗處雜訊：每幀各自的雜訊，一半先變暗；最後稍微糊掉，像手機降噪。
 
-由 archive/analysis/shake/aug_shake.py 改寫，同樣亂數下輸出逐像素相同。"""
+由同資料夾的 aug_shake.py 改寫，同樣亂數下輸出逐像素相同。"""
 import random
 
 import cv2

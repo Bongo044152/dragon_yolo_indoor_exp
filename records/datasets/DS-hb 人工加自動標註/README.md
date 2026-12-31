@@ -15,4 +15,4 @@ h 人工、a 自動、s 合成靜止（三幀相同加雜訊）。
 
 ## 檔案
 - `recipe.toml`：用哪些圖（人寫）。`recipe.md`：每支影片幾張、什麼場地；`list.csv`：訓練清單。後兩個由 `python tools/data.py recipe` 產生。
-- `code/`：當時產生這版的腳本，路徑寫死 Bongo 的電腦，只供查閱：`build.py`、`hb_pack.py`。
+- `code/`：當時產生這版的腳本，讀的是當時的資料夾，不能直接跑，留著查做法：`build.py`、`hb_pack.py`。

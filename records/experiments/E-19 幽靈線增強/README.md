@@ -5,8 +5,7 @@ status: 不明
 decision: D-07
 seeds: 2
 alias: ghost、g_s2、g_s3
-code: archive/analysis/train_ghost/aug_ghost.py, archive/report/aug_ghost/score_g.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 136 張的圖與標註、權重、成績
 ---
 ## 結論
 看不出比第一版背景增強好，也沒有明顯害處。回槳漏抓 seed 2 是 4、seed 3 是 28，不穩；L005 片頭槳尖畫短 10～16%。
@@ -29,3 +28,7 @@ L005 回槳漏抓不能比 E-18 差；T001、H01、教室不能退步。
 
 ## 限制
 同時換了資料（精簡版 1,374 張）和增強，分不開各自的影響。Bongo 決定不跑對照組。
+
+## 缺什麼
+- 原因：訓練圖裡有 DS-v15 的 136 張，沒有收進任何圖包；增強也沒有改寫成現在的格式。
+- 怎麼補：先補 DS-v15，再把 `code/aug_ghost.py` 改寫成 transform；權重（舊名 `g_s2`）與成績請 Bongo 在自己的電腦找。

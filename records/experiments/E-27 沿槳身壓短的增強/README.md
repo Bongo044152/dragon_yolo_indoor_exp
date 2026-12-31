@@ -6,8 +6,8 @@ decision: D-13
 dataset: DS-v13
 seeds: 3
 alias: squeeze、vz
-code: archive/analysis/auto/squeeze.py, archive/analysis/shake/build_z13.py, archive/analysis/shake/score12.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+code: DS-gz2 的 code/squeeze.py, E-26 的 code/score12.py
+missing: experiment.toml、權重、逐張成績
 ---
 ## 結論
 回槳三個 seed 都變好：7.2／7.4／7.3% → 4.1／6.1／2.5%。漏抓幾乎消失，但有一部分變成槳尖點錯。
@@ -32,6 +32,10 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 
 ## 限制
 L005 只有一支影片、一位選手。沒有在 DS-hb 上單獨測過。
+
+## 缺什麼
+- 原因：圖都在，但增強沒有改寫成現在的格式；當時的數字無法核對。
+- 怎麼補：把 DS-gz2 的 `code/squeeze.py` 改寫成 transform，補 `experiment.toml` 後重練；當時的成績請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

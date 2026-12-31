@@ -5,8 +5,7 @@ status: 不明
 decision: D-16
 seeds: 2
 alias: curve、rescue、Hermite
-code: archive/analysis/curve_cmp/compare.py, archive/analysis/curve_cmp/rescue.py, archive/analysis/curve_cmp/static_test.py
-missing: 33 份預測的逐幀結果沒有留下，只有當時的腳本
+missing: 33 份預測的逐幀結果、「丟掉再補」的程式
 ---
 ## 結論
 只飛掉一兩幀的，可以當成漏抓丟掉再補：33 份預測合計畫錯 338 → 310（救回 39、弄壞 11）。連續偏掉一段的救不了。曲線在真實漏抓上看不出比直線好。
@@ -37,6 +36,10 @@ missing: 33 份預測的逐幀結果沒有留下，只有當時的腳本
 - 門檻只在 L005 試過，規則看過結果後改過一次。
 - 整段一起畫短的情況沒測，推測救不了，因為前後幀也是短的。
 - 曲線已經是推論的選項（`--fill curve`），「丟掉再補」還沒接進 src/infer.py。
+
+## 缺什麼
+- 原因：曲線已經是 `run.py video` 的選項，「丟掉再補」只有舊腳本；當時測的 33 份預測沒有留下。
+- 怎麼補：把 `code/rescue.py` 接進 `src/postprocess.py`，用 `records/val/predictions/` 重測；當時的預測請 Bongo 在自己的電腦找。
 
 ## 指令
 ```

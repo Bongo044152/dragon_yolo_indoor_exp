@@ -6,8 +6,8 @@ decision: D-03
 dataset: DS-v9
 seeds: 2
 alias: E2 三幀灰階、E2c 單幀灰階對照、E4 三幀混色
-code: archive/report/e2_3f/scripts/build_3f.py, archive/report/e4_e5/scripts/build_mix.py
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+code: DS-v9 的 code/build_3f.py
+missing: 單幀與混色的權重、experiment.toml
 ---
 ## 結論
 三幀灰階（前、當前、後一幀當三個通道）大幅改善：總分中位 2.53 → 1.70，T001 漏抓 1.5% → 0。單幀灰階反而變差，所以改善來自時間資訊。三幀混色比灰階差。
@@ -33,6 +33,10 @@ missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的
 
 ## 限制
 需要後一幀，只能離線。模型因此很依賴「槳在動」，靜止時容易漏，見 E-14。
+
+## 缺什麼
+- 原因：三幀灰階的圖在 human 圖包，權重就是 E-05_plain 的 seed 2、3；但單幀灰階與混色的做法沒有改寫成現在的格式，混色還要原始影片才做得出來。逐張成績在 `data/scores.csv`。
+- 怎麼補：單幀灰階：寫一個把中間通道複製三份的 transform，再補 `experiment.toml`。混色：請 Bongo 提供原始影片，照 `code/build_mix.py` 重做。
 
 ## 指令
 ```

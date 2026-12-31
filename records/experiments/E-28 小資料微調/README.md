@@ -6,8 +6,7 @@ decision: D-14
 dataset: DS-short
 seeds: 1
 alias: ft、A～G、blend、ring
-code: archive/analysis/finetune/ft.py, archive/analysis/finetune/l005_cause.py, archive/analysis/finetune/ring_test.py
-missing: 權重沒有帶過來；成績在 records/val，data/ 有 L027 與找原因的逐張座標
+missing: experiment.toml
 ---
 ## 結論
 只用少量資料微調，學得會「不動又短」，但會忘掉快速回槳（L005 失敗 5 → 9～12 張），有加短槳圖的五組（A～D、G）都沒過關。改用完整的 DS-hb 續練，見 E-29。
@@ -51,6 +50,10 @@ e 沒加短槳圖，兩項都和微調前一樣，所以回槳變差是新加的
 - 只有一個 seed，起點也只有一個。
 - 凍結層數與學習率寫在當時的腳本，現在的 `experiment.toml` 不支援，所以沒有設定檔，不能用 `run.py train` 重跑。
 - 模型名稱的 s2 是訓練的 seed，起點是 seed 3 的權重。
+
+## 缺什麼
+- 原因：圖都在：DS-v13、DS-short，和 `data/fast_2000.csv` 列的快速划動 2,000 張；權重也在 Hugging Face。但 `src/train.py` 不能指定凍結層數與學習率，所以不能重練。
+- 怎麼補：讓 `experiment.toml` 可以指定凍結層數與學習率，再照「做法」的表補設定檔。
 
 ## 指令
 ```

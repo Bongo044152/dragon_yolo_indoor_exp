@@ -5,8 +5,8 @@ status: 有效
 decision: D-15
 seeds: 不適用（沒有重新訓練）
 alias: SG11、smooth
-code: archive/analysis/smooth/study.py, archive/report/postproc/evaluate.py, src/postprocess.py
-missing: data/ 是 524 張考題的預測與標註；影片的逐幀結果沒有留下
+code: src/postprocess.py
+missing: 影片的逐幀軌跡、能直接跑的程式
 ---
 ## 結論
 固定 11 幀的平滑在快划時會過度平滑（誤差 >4% 由 18 張變 170 張）。改成依槳尖速度選窗：慢 11 幀、中 7 幀、快不平滑，快速樣本和不平滑一樣是 18 張。
@@ -34,6 +34,10 @@ missing: data/ 是 524 張考題的預測與標註；影片的逐幀結果沒有
 
 ## 限制
 速度門檻（3%、8% 槳長）在同一批資料上挑的。快速樣本多半是抽幀模擬。
+
+## 缺什麼
+- 原因：524 張考題的預測在 `data/`，但比較用的 L005、L051 逐幀軌跡沒有收進來，`code/study.py` 讀的是舊的資料夾。
+- 怎麼補：請 Bongo 提供 L005、L051 影片，用 `run.py video` 重跑軌跡，再改寫 `code/study.py`。
 
 ## 指令
 ```

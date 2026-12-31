@@ -5,7 +5,7 @@ status: 無效
 decision: D-18
 dataset: DS-v13
 seeds: 不適用（沒有重新訓練）
-code: archive/analysis/slowmo/slowmo.py
+missing: 能直接跑的程式
 ---
 ## 結論
 後製慢放沒有幫助：重複幀讓誤差 >4% 由 1.7% 升到 6.5～9.8%，補幀和原始差不多。附帶發現：三幀完全相同時漏抓 69%，模型很依賴「槳在動」。
@@ -21,3 +21,7 @@ code: archive/analysis/slowmo/slowmo.py
 
 ## 限制
 測的是後製慢放，不是高幀率拍攝。補出來的中間幀沒有標註，沒測。
+
+## 缺什麼
+- 原因：圖、權重與結果（`data/slowmo.csv`）都在，但 `code/slowmo.py` 讀的是舊的資料夾格式。
+- 怎麼補：把 `code/slowmo.py` 改成讀 exam 圖包與 `records/datasets/packs/exam.csv`。

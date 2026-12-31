@@ -6,8 +6,7 @@ decision: D-06
 dataset: DS-v13
 seeds: 2
 alias: stride2、±4、t,t,t、ctrl
-code: archive/analysis/train_stride2/ft.py, archive/analysis/train_stride2/queue_ttt.sh
-missing: 權重與成績檔沒有搬到 Bongo 的筆電，可能還在 Bongo 的電腦，沒確認過
+missing: 起始權重、間隔 ±2、±4 的訓練圖、成績
 ---
 ## 結論
 三幀相同讓靜止片頭幾乎全對（19／18 張，對照 4／5），但回槳畫錯多 12.9 個百分點［+6.0, +24.0］。拉大間隔在真實畫面看不到好處。
@@ -33,3 +32,7 @@ E-15 把兩種間隔混在一起。拆開後，「拉大間隔」和「三幀相
 
 ## 限制
 起點是幽靈線那顆權重，它自己就常畫錯，而且兩個 seed 從同一顆開始。所以又做了 E-17。
+
+## 缺什麼
+- 原因：起點是 E-19 的 seed 2，那顆權重沒有留在這裡；拉大間隔的圖也沒有收進圖包。
+- 怎麼補：先補 E-19 的權重與 E-15 的圖；成績請 Bongo 在自己的電腦找。

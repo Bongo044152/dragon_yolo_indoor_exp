@@ -3,3 +3,4 @@ data = "../dragon_boat_data"                                         # 資料區
 python = "python"                                                      # 有 torch、ultralytics 的 Python
 hf_repo = "dragonboat-dataset"                           # 圖包放這裡（私有），見 tools/data.py
 hf_weights = "dragonboat-weights"                        # 模型權重放這裡（私有），見 tools/weights.py
+pod_dir = "/workspace"                                                 # 用 tools/pod.py 時，遠端主機上放專案的資料夾

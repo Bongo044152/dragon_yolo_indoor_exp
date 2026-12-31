@@ -5,8 +5,8 @@ status: 有效
 decision: D-16
 seeds: 2
 alias: trail、fill、hold
-code: archive/analysis/trail/check.py, src/postprocess.py, src/infer.py
-missing: 17 段片段的逐幀結果沒有留下，只有當時的腳本
+code: src/postprocess.py, src/infer.py
+missing: 17 段影片、逐幀結果
 ---
 ## 結論
 不用重練就能補回大部分漏抓：17 段片段 v1.2.5 漏 2,738 → 197 幀、hb_s3 803 → 0。沒練過的網路影片 3 畫對 89 → 109、99 → 103 張。
@@ -34,6 +34,10 @@ missing: 17 段片段的逐幀結果沒有留下，只有當時的腳本
 
 ## 限制
 回槳段補的幀約四成誤差超過 10%。長缺口的準確度沒有人工標註可以核對。沒有在整支長影片上跑過。
+
+## 缺什麼
+- 原因：補缺口的做法已經在 `src/postprocess.py`，但當時比較用的 17 段影片沒有收進來，數字無法核對。
+- 怎麼補：請 Bongo 提供 17 段影片（Bongo 筆電的 `yolo_exp` 裡有 28 段 L 系列，是否包含這 17 段要 Bongo 確認），再用 `run.py video` 重跑。
 
 ## 指令
 ```
