@@ -12,7 +12,7 @@
 ## 第一次使用
 1. 在 `config.toml` 填資料區和 Python 環境的位置。
 2. 圖、影片、權重不在 git 裡，放在資料區（預設是隔壁的 `dragon_boat_data`）。
-3. 需要 `ffmpeg`。帳密與 token 放 `.env`，寫法見 `tools/cloud.py`、`tools/data.py`。
+3. 需要 `ffmpeg`。帳密與 token 放 `.env`，寫法見 `tools/cloud.py`、`tools/data.py`。圖用 `python tools/data.py pull` 下載，權重用 `python tools/weights.py pull`。
 
 ## 做殘影影片
 ```
@@ -32,6 +32,7 @@ python tools/run.py video v1.5 影片.mp4 --smooth sg11 --fill curve
 python tools/run.py val                                    完整大表
 python tools/run.py val E-20                               一個實驗，和它的對照組比
 python tools/run.py val 模型 模型 --baseline v1.5           自己挑模型比
+python tools/run.py compare 模型                            它失敗的是哪幾張圖
 python tools/run.py compare 模型A 模型B                     B 在哪幾張圖變好、變壞
 ```
 結果寫到 `tmp/`，終端只印路徑。失敗的定義見 D-22。

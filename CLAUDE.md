@@ -16,7 +16,7 @@
 | `TODO.md` | 使用者手寫的待辦。AI 只能讀，不可新增、修改或刪除 |
 | `src/` | 主程式，用 `tools/run.py` 執行：val 成績、錯圖比較、並排影片、訓練、預覽、推論（後處理也在這） |
 | `utils/` | 共用函式，只給人 import：讀影片、標註、訓練清單、預覽、誤差、模型名稱。實驗的 `code/` 也用這裡的；同一段程式用到第二次才搬進來 |
-| `tools/` | 小工具，用法寫在各檔案開頭：`overview` 產生總覽、`check` 檢查、`run` 跑任務、`status` 看現況、`pod` 租用機、`cloud` 雲端硬碟、`data` 資料集的圖與標註（圖在 Hugging Face 私有 repo） |
+| `tools/` | 小工具，用法寫在各檔案開頭：`overview` 產生總覽、`check` 檢查、`run` 跑任務、`status` 看現況、`pod` 租用機、`cloud` 雲端硬碟、`data` 資料集的圖與標註、`weights` 模型權重（兩者都在 Hugging Face 私有 repo） |
 | `tmp/` | 臨時區，不進 git，使用者隨時會刪。紀錄不可引用它 |
 | `config.toml` | 資料區與 Python 環境的位置，換電腦只改這裡 |
 | 資料區（`../dragon_boat_data`） | `exam` 考題、`train` 訓練圖、`weights`、`runs` 任務紀錄、`videos` 並排影片；`results` 是舊成績檔，已收進 `records/val/` |
@@ -31,8 +31,8 @@
 - 逐份讀過改動和受影響的文件：不成立就改，仍成立才把該文件的編號寫進 `confirmed.txt`，一行一個。commit 成功後會自動清空。
 - 不可沒讀就整批寫進去，也不可用 `--no-verify` 繞過。
 - 改完紀錄跑 `python tools/overview.py`，沒更新總覽會擋下 commit。
-- 新紀錄：複製 `records/template-decision.md` 或 `template-experiment.md` 到對應資料夾，檔名是「編號 標題.md」，編號接著往下。實驗要先寫問題、做法、過關條件，再開始跑。成績出來後更新對應的決策。
-- 實驗可以是一個資料夾：`編號 標題/README.md`，旁邊放 `code/`（當時的腳本）、`data/`（成績 csv）、`log/`。目前三筆試用，其他仍是單一檔案。沒有數據就在開頭寫 `missing:` 說明缺什麼、為什麼，否則 commit 會被擋。
+- 新紀錄：複製 `records/template-decision.md` 或 `template-experiment.md` 到對應資料夾，決策的檔名是「編號 標題.md」，實驗是「編號 標題/README.md」，編號接著往下。實驗要先寫問題、做法、過關條件，再開始跑。成績出來後更新對應的決策。
+- 實驗一律是一個資料夾：`編號 標題/README.md`，旁邊放 `code/`（當時的腳本）、`data/`（成績 csv）、`log/`，有的才放。沒有數據就在開頭寫 `missing:` 說明缺什麼、為什麼，否則 commit 會被擋。
 - 資料集是一個資料夾：`recipe.toml`（人寫的配方）；`list.csv`、`recipe.md`（每支影片幾張、什麼場地）由 `python tools/data.py recipe` 產生。場地在 `records/datasets/videos.csv`。標註在 `records/datasets/packs/<圖包>.csv`，改標註就改這裡，再跑 `python tools/data.py labels` 和 `check`。圖包做好就不改，加圖就做新的一包。
 - 模型名稱：`實驗編號_組名_s<seed>`，例如 `E-20_finetune_bw_s2`；正式採用的才有版本號。舊代號查 `records/models/names.csv`，不要再用。
 - 實驗的 README 由人寫：結論、問題、做法、過關條件、限制、指令（可直接複製）。成績表與檔案清單不要手抄，用指令產生。範例是 E-20。
@@ -49,8 +49,8 @@
 
 ## 評估（完整規則見 D-22、D-23）
 - 評判標準是 val（`records/val/`）：圖、標註、每個模型的預測都只增不減。要多觀察一種情況就加一組圖，不改程式。commit 時會擋下對舊資料的改動。
-- 看成績：`run.py val` 是完整大表；`val E-20` 照該實驗 toml 的 `[views]` 過濾；`val 模型 模型 --baseline 模型` 可跨實驗比。錯在哪幾張圖用 `run.py compare A B`，殘影影片用 `run.py video 模型 影片`，給兩個模型就並排。
-- 誤差＝兩端點取大 ÷ 槳長。失敗＝漏抓、誤差 >10%、超出容忍、角度 >3°，中一項就算。舊紀錄的「失敗」只看前兩項，現在叫「大錯」。
+- 看成績：`run.py val` 是完整大表；`val E-20` 照該實驗 toml 的 `[views]` 過濾；`val 模型 模型 --baseline 模型` 可跨實驗比。錯在哪幾張圖用 `run.py compare 模型`（一個）或 `compare A B`（變好變壞），殘影影片用 `run.py video 模型 影片`，給兩個模型就並排。
+- 誤差＝兩端點取大 ÷ 槳長。失敗＝漏抓、誤差 >10%、超出容忍、角度 >3°，中一項就算。嚴重＝連續 5 幀裡有 3 張以上失敗。舊紀錄的「失敗」只看前兩項，現在叫「大錯」。
 - 漏抓和畫錯一起看；至少兩個 seed 都變好才算有效；過關條件在看成績前寫死。
 - 考題影片不進訓練，教室是刻意留著的沒看過場景。
 

@@ -43,7 +43,7 @@ def triples(src: str, w: int, h: int, start: int = 0, count: int = 10 ** 9) -> I
     n, first = 0, max(start - 1, 0)
     for i, im in frames(src, w, h, first, count + 1 + start - first):
         g.append(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY))
-        if i == 0:
+        if i == start == 0:
             g.insert(0, g[0])
         if len(g) == 3:
             yield cv2.merge(g)

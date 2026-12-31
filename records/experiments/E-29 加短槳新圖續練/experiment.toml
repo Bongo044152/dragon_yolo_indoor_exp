@@ -59,13 +59,13 @@ with_still  = [{from = "DS-hb"}, {from = "DS-short", kinds = "sk"}]
 baseline = "E-29_finetune"
 models   = ["E-29_finetune_short", "E-29_finetune_moving", "E-29_finetune_still_s2"]
 groups   = ["all", "L005 回槳", "L005 片頭", "T001", "H01", "教室"]
-metrics  = ["失敗", "漏抓", "誤差>10%", "超出容忍", "角度>3°", "中位誤差%", "p95 誤差%"]
+metrics  = ["失敗", "嚴重", "漏抓", "誤差>10%", "超出容忍", "角度>3°", "中位誤差%", "p95 誤差%"]
 
 [views.scratch]
 baseline = "E-23_auto"
 models   = ["E-29_scratch_moving", "E-29_scratch_moving_more"]
 groups   = ["all", "L005 回槳", "L005 片頭", "T001", "H01", "教室"]
-metrics  = ["失敗", "漏抓", "誤差>10%", "超出容忍", "角度>3°", "中位誤差%", "p95 誤差%"]
+metrics  = ["失敗", "嚴重", "漏抓", "誤差>10%", "超出容忍", "角度>3°", "中位誤差%", "p95 誤差%"]
 
 # ---- 每張圖由上往下做一遍，沒寫的就不做
 

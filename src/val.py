@@ -14,8 +14,8 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -47,6 +47,7 @@ class Shot:
     error: float
     excess: float = 0
     angle: float = 0
+    severe: bool = False  # 附近連續 M.SPAN 幀裡失敗 M.ROW 張以上
 
     @property
     def miss(self) -> bool:
@@ -107,18 +108,36 @@ def ensure(val: Val, names: list[str]) -> None:
             raise SystemExit("沒有跑完，看上面的訊息")
 
 
+def clusters(keys: Iterable[Key]) -> set[Key]:
+    """擠在一起的圖：影格號連續 M.SPAN 幀的範圍裡，keys 占了 M.ROW 幀以上。"""
+    clips: dict[str, dict[int, list[Key]]] = {}
+    for k in keys:
+        clips.setdefault(M.video(k[1]), {}).setdefault(int(k[1].rsplit("_", 1)[1]), []).append(k)
+    out: set[Key] = set()
+    for clip in clips.values():
+        for start in clip:  # 從每一幀往後看一個範圍
+            near = [i for i in range(start, start + M.SPAN) if i in clip]
+            if len(near) >= M.ROW:
+                out |= {k for i in near for k in clip[i]}
+    return out
+
+
 def shots(val: Val, name: str) -> dict[Key, Shot]:
     out = {}
     for k, p in predictions(name).items():
         if k in val.group:
             q = val.labels[k]
             out[k] = Shot(np.inf) if p is None else Shot(M.error(p, q), M.excess(p, q, val.length[M.video(k[1])]), M.angle(p, q))
+    for k in clusters(k for k, s in out.items() if s.fail):
+        out[k] = replace(out[k], severe=True)
     return out
 
 
+SEVERE = "嚴重"
 # 指標: (怎麼算, 小數位)。都是越低越好
 METRICS: dict[str, tuple[Callable[[list[Shot]], float], int]] = {
     "失敗": (lambda x: sum(s.fail for s in x), 0),
+    SEVERE: (lambda x: sum(s.severe for s in x), 0),
     "漏抓": (lambda x: sum(s.miss for s in x), 0),
     "誤差>10%": (lambda x: sum(s.big and not s.miss for s in x), 0),
     "超出容忍": (lambda x: sum(s.excess > 0 for s in x), 0),
@@ -134,12 +153,13 @@ Scores = dict[tuple[str, str], float]  # {(指標, 組): 數值}，沒跑齊的�
 def score(val: Val, name: str) -> Scores:
     """一個模型的完整成績，已四捨五入，之後的差值用看得到的數字相減。"""
     got = shots(val, name)
+    linked = {val.group[k] for k in clusters(val.group)}  # 圖夠密的組，其他組量不到嚴重
     out: Scores = {}
     for g in (ALL, *val.weight):
         x = [s for k, s in got.items() if g in (ALL, val.group[k])]
         if len(x) != val.size(g):
             continue
-        out |= {(m, g): round(float(f(x)), n) for m, (f, n) in METRICS.items()}
+        out |= {(m, g): round(float(f(x)), n) for m, (f, n) in METRICS.items() if m != SEVERE or g == ALL or g in linked}
     if ("失敗", ALL) in out:
         mean = lambda g: np.mean([min(s.error, 100) for k, s in got.items() if val.group[k] == g])
         out[TOTAL, ALL] = round(float(sum(w * mean(g) for g, w in val.weight.items() if w)), 2)
@@ -165,9 +185,11 @@ def grid(head: list[str], rows: list[list[str]]) -> str:
 
 
 def about(val: Val) -> str:
+    n = len(clusters(val.group))
     return (f"val 第 {val.version} 版，{len(val.group)} 張。誤差＝兩端點取大 ÷ 槳長；失敗＝漏抓、誤差 >{M.BAD}%、超出容忍、角度 >{M.TILT}°，中一項就算，同一張只算一次。"
+            f"嚴重＝影格號連續的 {M.SPAN} 幀裡有 {M.ROW} 張以上失敗，數的是其中失敗的張數；標註要夠密才量得到，共 {n} 張圖。"
             "超出容忍＝扣掉標註本來就有的誤差（沿槳往內 4%、往外 3%、垂直 3%）後還有剩。大錯＝只看漏抓與誤差 >10%，是 2026-12-31 以前的「失敗」。"
-            "所有指標都是越低越好（↓）。「—」是這個模型沒跑過。\n")
+            "所有指標都是越低越好（↓）。「—」是這個模型沒跑過，或這組的圖不夠密，量不到嚴重。\n")
 
 
 def full(val: Val, names: list[str]) -> str:

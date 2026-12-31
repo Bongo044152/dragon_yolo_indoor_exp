@@ -3,6 +3,7 @@
   python tools/run.py val                     成績的完整大表：所有模型、組、指標
   python tools/run.py val E-20                只看這個實驗關心的（experiment.toml 的 views）；--baseline 換對照
   python tools/run.py val 模型 模型 --baseline 模型   跨實驗比較
+  python tools/run.py compare 模型            它失敗的是哪幾張圖，最糟的在前面
   python tools/run.py compare A B             B 比 A 變壞、變好的是哪幾張圖
   python tools/run.py video 模型 影片         一個模型的殘影影片與軌跡 csv；--start --count 只跑一段
   python tools/run.py video A B 影片          兩個模型並排；--layout lr 左右、tb 上下

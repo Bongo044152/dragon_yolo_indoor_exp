@@ -44,6 +44,9 @@ def build(recs: dict[str, R.Record]) -> str:
     used = lambda s: "、".join(link(m.id) for m in M if s.id in R.REF.findall(m.dataset))
     out += ["## 資料集演進", "", *table(("資料集", "狀態", "張數", "前一版", "改了什麼", "效果", "依據", "用它練的模型"),
             [(link(r.id, True), r.status, r.count, links(r.parent) or "—", r.change, r.effect or "—", links(r.evidence) or "—", used(r) or "—") for r in S])]
+    gaps = [r for r in (*kind("E"), *S) if r.missing or r.status in ("不明", "進行中", "沒做完")]
+    out += ["## 不完整的實驗與資料集", "", "結論不明、沒做完，或缺權重、成績、清單的。缺什麼寫在各筆紀錄開頭的 `missing:`。", "",
+            *table(("紀錄", "狀態", "缺什麼"), [(link(r.id, True), r.status, r.missing or "—") for r in gaps])]
     return "\n".join(out)
 
 

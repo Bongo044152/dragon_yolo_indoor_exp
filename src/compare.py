@@ -1,6 +1,7 @@
-"""兩個模型錯在哪幾張圖。用法: python tools/run.py compare A B [--group 組] [--all]
+"""模型錯在哪幾張圖。用法: python tools/run.py compare 模型 [--group 組]、compare A B [--group 組] [--all]
 
-以 A 為準，看 B 哪些圖變壞、變好。存到 tmp/compare/A_vs_B/：compare.md 是清單，changed.jpg 每三格一組（標註、A、B）。
+只給一個模型：列出它失敗的圖，最糟的在前面。存到 tmp/compare/<模型>/：failed.md、failed.jpg（標註、預測）。
+給兩個：以 A 為準，看 B 哪些圖變壞、變好。存到 tmp/compare/A_vs_B/：compare.md 是清單，changed.jpg 每三格一組（標註、A、B）。
 --group 只看某一組；--all 連兩邊都失敗的也畫。"""
 import argparse
 import os
@@ -18,8 +19,8 @@ SHOW = 40  # 圖最多畫幾列
 
 def word(s: val.Shot) -> str:
     if s.miss:
-        return "漏抓"
-    why = [w for w, bad in (("誤差>10%", s.big), ("超出容忍", s.excess > 0), (f"角度 {s.angle:.1f}°", s.angle > val.M.TILT)) if bad]
+        return "漏抓（嚴重）" if s.severe else "漏抓"
+    why = [w for w, bad in (("嚴重", s.severe), ("誤差>10%", s.big), ("超出容忍", s.excess > 0), (f"角度 {s.angle:.1f}°", s.angle > val.M.TILT)) if bad]
     return f"{s.error:.1f}%" + (f"（{'、'.join(why)}）" if why else "")
 
 
@@ -41,11 +42,31 @@ def row(v: val.Val, k: val.Key, tag: str, sides: list[tuple[str, np.ndarray | No
     return out
 
 
+def alone(v: val.Val, a: argparse.Namespace) -> None:
+    S, p = val.shots(v, a.a), val.predictions(a.a)
+    keys = [k for k, g in v.group.items() if k in S and a.group in (None, g)]
+    bad = sorted((k for k in keys if S[k].fail), key=lambda k: (-S[k].error, k))
+    out = Path(f"tmp/compare/{a.a}")
+    out.mkdir(parents=True, exist_ok=True)
+    text = [f"# {a.a} 失敗的圖", f"val 第 {v.version} 版{f'，只看 {a.group}' if a.group else ''}，{len(keys)} 張裡失敗 {len(bad)} 張，最糟的在前面。\n",
+            val.grid(["組", "圖", "誤差"], [[v.group[k], k[1], word(S[k])] for k in bad])]
+    pic = out / "failed.jpg"
+    if bad:
+        text.append("圖：[failed.jpg](failed.jpg)，每兩格一組：標註、預測" + (f"；只畫前 {SHOW} 張" if len(bad) > SHOW else "") + "。紅＝握把端，藍＝槳尖。")
+        preview.sheet(str(pic), [t for i, k in enumerate(bad[:SHOW], 1) for t in row(v, k, str(i), [("pred", p[k], S[k])])], 6)
+    else:
+        pic.unlink(missing_ok=True)
+    (out / "failed.md").write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
+    print(f"失敗 {len(bad)} 張\n{(out / 'failed.md').resolve().as_posix()}")
+
+
 def main(a: argparse.Namespace) -> None:
     v = val.load()
-    val.ensure(v, [a.a, a.b])
+    val.ensure(v, [n for n in (a.a, a.b) if n])
     if a.group and a.group not in v.weight:
         raise SystemExit(f"沒有「{a.group}」。可用：{'、'.join(v.weight)}")
+    if not a.b:
+        return alone(v, a)
     A, B = val.shots(v, a.a), val.shots(v, a.b)
     pa, pb = val.predictions(a.a), val.predictions(a.b)
     keys = [k for k, g in v.group.items() if k in A and k in B and a.group in (None, g)]
@@ -76,11 +97,11 @@ def main(a: argparse.Namespace) -> None:
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("a", metavar="A")
-    ap.add_argument("b", metavar="B")
+    ap.add_argument("b", metavar="B", nargs="?")
     ap.add_argument("--group")
     ap.add_argument("--all", action="store_true")
     a = ap.parse_args(argv)
-    for n in (a.a, a.b):
+    for n in filter(None, (a.a, a.b)):
         if models.expand(DATA, n) != [n]:
             raise SystemExit(f"{n} 是一組模型，要指定一個，例如 {models.expand(DATA, n)[0]}")
     return a
