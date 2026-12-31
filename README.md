@@ -119,6 +119,17 @@ python tools/run.py val E-xx                               沒考過的模型會
 
 4. 把結論寫回 README，更新對應的決策，跑 `python tools/overview.py`。
 
+## 跑法特殊的實驗
+套不進 `experiment.toml` 的實驗（例如不訓練），獨立處理，不走 `train`、`preview`、`val`。在實驗的 README 開頭加一行：
+```
+special: 怎麼特殊，一句話
+```
+腳本放它的 `code/`，重現用的完整指令寫在「## 指令」。用現有的任務指令執行，`status.py` 看得到：
+```
+python tools/run.py --exp E-35 render -- python "records/experiments/E-35 標題/code/render.py"
+```
+腳本可以 `import utils`。要用 GPU 加 `--gpu`。
+
 ## 其他
 ```
 python tools/status.py                                     現在在跑什麼、GPU 與磁碟

@@ -85,7 +85,7 @@ def gap(r: Record) -> tuple[str, str]:
 def must_explain(r: Record, recs: dict[str, Record], has_data: set[str], has_toml: set[str]) -> str:
     """別人拿到 repo 會跑不起來或無法重現的理由；沒有就是空字串。"""
     name = r.folder.name if r.folder else ""
-    if r.kind == "E" and r.status != "進行中":
+    if r.kind == "E" and r.status != "進行中" and not r.special:  # 特殊實驗另外檢查，見 check()
         return "沒有 experiment.toml，不能重跑" if name not in has_toml else "data/ 沒有檔案，數字無法核對" if name not in has_data else ""
     if r.kind == "DS" and r.status != "考題" and name not in has_toml:
         return "沒有 recipe.toml，不能重建"
@@ -221,6 +221,8 @@ def check(recs: dict[str, Record], files: dict[str, str]) -> tuple[list[str], li
         if not r.missing and r.section("缺什麼"):
             errors.append(f"{r.id} 寫了「## 缺什麼」，但開頭沒有 missing:")
         if r.kind == "E":
+            if r.special and not r.missing and not r.section("指令"):
+                errors.append(f"{r.id} 是特殊實驗，要在「## 指令」寫怎麼重現")
             for i in REF.findall(r.decision):
                 if i in recs and r.id not in REF.findall(recs[i].evidence):
                     notes.append(f"{r.id} 說自己支持 {i}，但 {i} 沒有把它列進證據")
