@@ -1,81 +1,52 @@
 """影片 → 殘影影片與軌跡 csv。用法: python tools/run.py infer 權重名稱 影片 輸出路徑(不含副檔名) [--start 起始幀] [--count 幀數]
 
+--smooth speed 依槳尖速度平滑（預設）、sg11 固定 11 幀（快划會過度平滑，見 E-30）、none 不平滑
+--fill   auto 撿回低信心、補線、搬位置（預設）、curve 補線改用三次曲線（最長 8 幀，見 E-32）、none 不補
+
 csv：p1x..p2y 是模型原始輸出（信心 <0.25 留空），*_final 是最後畫的位置，src 是來源代號（見 postprocess.py）。
 殘影 25 幀、越舊越淡；沒有位置的幀不畫點，殘影照時間淡掉。需要後一幀，只能離線跑。"""
 import argparse
 import csv
-import json
 import os
 import subprocess
+from typing import Any
 
-import cv2
 import numpy as np
 
 from postprocess import CONF, LOW, REACH, fill, gaps, hold, smooth
+from utils import models
+from utils.preview import dots, trail
+from utils.video import frames, probe, triples
 
 TRAIL, BATCH, HOLD_W, LONG = 25, 8, 960, 2000  # LONG：缺口超過這個長度當作沒有槳
 
 
-def probe(src):
-    fields = "stream=width,height,avg_frame_rate,color_space,color_primaries,color_transfer:stream_side_data=rotation"
-    s = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", fields, "-of", "json", src]))["streams"][0]
-    if any(abs(int(d.get("rotation", 0))) % 180 == 90 for d in s.get("side_data_list", [])):
-        s["width"], s["height"] = s["height"], s["width"]
-    return s
-
-
-def frames(src, w, h, start=0, count=10 ** 9, gray=None):
-    """依解碼順序數幀（影格率不固定，不能用秒數跳）。gray = 縮小後的寬，回傳灰階。"""
-    vf, W, H, c = [], w, h, 3
-    if gray:
-        W, H, c = gray, round(h * gray / w), 1
-        vf = ["-vf", f"scale={W}:{H}"]
-    p = subprocess.Popen(["ffmpeg", "-v", "quiet", "-i", src, "-fps_mode", "passthrough", *vf, "-f", "rawvideo", "-pix_fmt", "bgr24" if c == 3 else "gray", "-"], stdout=subprocess.PIPE)
-    try:
-        for i in range(start + count):
-            b = p.stdout.read(W * H * c)
-            if len(b) < W * H * c:
-                return
-            if i >= start:
-                yield i, np.frombuffer(b, np.uint8).reshape((H, W, 3) if c == 3 else (H, W)).copy()
-    finally:
-        p.kill()
-        p.wait()
-
-
-def detect(weights, src, w, h, start, count):
-    """第 t 幀的輸入是前一幀、當前、後一幀的灰階；頭尾缺的用自己補。"""
+def detect(weights: str, src: str, w: int, h: int, start: int, count: int) -> np.ndarray:
+    """每一幀一列：信心、p1x、p1y、p2x、p2y；沒抓到是 0 和空值。"""
     from ultralytics import YOLO
-    model, out, batch, g = YOLO(weights), [], [], []
+    model = YOLO(weights)
+    out: list[list[float]] = []
+    batch: list[np.ndarray] = []
 
-    def flush():
+    def flush() -> None:
         if batch:
             for r in model(batch, imgsz=960, conf=LOW, max_det=1, verbose=False):
                 out.append([float(r.boxes.conf[0]), *r.keypoints.xy[0].cpu().numpy().ravel().tolist()] if len(r.boxes) else [0] + [np.nan] * 4)
             batch.clear()
 
-    first = max(start - 1, 0)
-    for i, im in frames(src, w, h, first, count + 1 + start - first):
-        g.append(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY))
-        if i == 0:
-            g.insert(0, g[0])
-        if len(g) == 3:
-            batch.append(cv2.merge(g))
-            g.pop(0)
-            if len(batch) == BATCH:
-                flush()
+    for x in triples(src, w, h, start, count):
+        batch.append(x)
+        if len(batch) == BATCH:
+            flush()
     flush()
-    if len(out) < count and len(g) == 2:
-        batch.append(cv2.merge([g[0], g[1], g[1]]))
-        flush()
     return np.array(out, float)
 
 
-def hold_gaps(q, src, w, h, start):
+def hold_gaps(q: np.ndarray, src: str, w: int, h: int, start: int) -> tuple[np.ndarray, np.ndarray]:
     """只讀缺口附近的畫面，一段一段搬。"""
     out, tag = q.copy(), np.zeros(len(q), int)
-    todo = [(max(0, g[0] - REACH), min(len(q), g[-1] + 1 + REACH), g) for g in gaps(q[:, 0] >= CONF) if len(g) <= LONG]
-    buf = {k: [] for k in range(len(todo))}
+    todo = [(max(0, int(g[0]) - REACH), min(len(q), int(g[-1]) + 1 + REACH), g) for g in gaps(q[:, 0] >= CONF) if len(g) <= LONG]
+    buf: dict[int, list[np.ndarray]] = {k: [] for k in range(len(todo))}
     if not todo:
         return out, tag
     for i, im in frames(src, w, h, start, todo[-1][1], HOLD_W):
@@ -89,50 +60,55 @@ def hold_gaps(q, src, w, h, start):
     return out, tag
 
 
-def finalize(q0, src, w, h, start):
+def finalize(q0: np.ndarray, src: str, w: int, h: int, start: int, how: str = "auto", even: str = "speed") -> tuple[np.ndarray, np.ndarray]:
     """模型輸出 → 最後畫的位置與來源。"""
-    q, tag = fill(q0)
-    q, z = hold_gaps(q, src, w, h, start)
+    if how == "none":
+        q, tag = q0, np.where(q0[:, 0] >= CONF, 0, -1)
+    else:
+        q, tag = fill(q0, how == "curve")
+        q, z = hold_gaps(q, src, w, h, start)
+        tag = np.where(z == 3, 3, tag)
     P = np.where(q[:, :1] >= CONF, q[:, 1:], np.nan)
-    return smooth(P), np.where(z == 3, 3, tag)
+    return P if even == "none" else smooth(P, even == "sg11"), tag
 
 
-def draw(im, old):
-    """old：[(幾幀前, 四個座標)]，由舊到新。"""
-    h, w = im.shape[:2]
-    p = np.array([q for _, q in old]).reshape(-1, 2)
-    x0, y0 = np.clip(p.min(0).astype(int) - 8, 0, [w - 1, h - 1])
-    x1, y1 = np.clip(p.max(0).astype(int) + 8, 1, [w, h])
-    if x1 <= x0 or y1 <= y0:
-        return
-    k = np.zeros((y1 - y0, x1 - x0), np.uint8)
-    for age, q in old:
-        cv2.line(k, (int(q[0] - x0), int(q[1] - y0)), (int(q[2] - x0), int(q[3] - y0)), int(255 * (TRAIL - age) / TRAIL), 3, cv2.LINE_AA)
-    al = (k.astype(np.float32) / 255)[..., None]
-    im[y0:y1, x0:x1] = (im[y0:y1, x0:x1] * (1 - al) + np.array([0, 255, 255], np.float32) * al).astype(np.uint8)
+def options(ap: argparse.ArgumentParser) -> None:
+    """infer 與 video 共用的選項。"""
+    ap.add_argument("--smooth", choices=("speed", "sg11", "none"), default="speed")
+    ap.add_argument("--fill", choices=("auto", "curve", "none"), default="auto")
+    ap.add_argument("--start", type=int, default=0)
+    ap.add_argument("--count", type=int, default=10 ** 9)
 
 
-def render(src, out, s, P, start):
-    w, h = s["width"], s["height"]
+def encoder(out: str, w: int, h: int, s: dict[str, Any]) -> subprocess.Popen:
+    """寫影片的 ffmpeg，把 bgr24 畫面寫進它的 stdin。影格率與色彩標籤照來源 s。"""
     keys = (("colorspace", "color_space"), ("color_primaries", "color_primaries"), ("color_trc", "color_transfer"))
     tags = ":".join([f"{k}={s[v]}" for k, v in keys if v in s] + ["range=tv"])
     vf = f"scale=out_color_matrix=bt601:flags=accurate_rnd+full_chroma_int,format=yuv420p,setparams={tags}"
-    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", s["avg_frame_rate"], "-i", "-", "-vf", vf,
-                            "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+    return subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", s["avg_frame_rate"], "-i", "-", "-vf", vf,
+                             "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+
+
+def draw(im: np.ndarray, P: np.ndarray, t: int) -> None:
+    """在第 t 幀的畫面上畫殘影與兩端點。"""
+    old = [(t - j, P[j]) for j in range(max(0, t - TRAIL + 1), t + 1) if not np.isnan(P[j, 0])]
+    if old:
+        trail(im, old, TRAIL)
+    if not np.isnan(P[t, 0]):
+        dots(im, P[t])
+
+
+def render(src: str, out: str, s: dict[str, Any], P: np.ndarray, start: int) -> None:
+    w, h = s["width"], s["height"]
+    enc = encoder(out, w, h, s)
     for i, im in frames(src, w, h, start, len(P)):
-        t = i - start
-        old = [(t - j, P[j]) for j in range(max(0, t - TRAIL + 1), t + 1) if not np.isnan(P[j, 0])]
-        if old:
-            draw(im, old)
-        if not np.isnan(P[t, 0]):
-            for k, c in ((0, (0, 0, 255)), (2, (255, 0, 0))):  # 紅 = 握把端，藍 = 槳尖
-                cv2.circle(im, (int(P[t, k]), int(P[t, k + 1])), 7, c, -1)
+        draw(im, P, i - start)
         enc.stdin.write(im.tobytes())
     enc.stdin.close()
     assert enc.wait() == 0
 
 
-def write_csv(path, q0, P, tag, start, fps):
+def write_csv(path: str, q0: np.ndarray, P: np.ndarray, tag: np.ndarray, start: int, fps: float) -> None:
     cell = lambda v, ok: [f"{x:.1f}" if ok else "" for x in v]
     with open(path, "w", newline="", encoding="utf-8") as fh:
         f = csv.writer(fh)
@@ -142,21 +118,24 @@ def write_csv(path, q0, P, tag, start, fps):
             f.writerow([start + k, f"{(start + k) / fps:.3f}", int(ok), f"{q0[k, 0]:.3f}" if q0[k, 0] > 0 else "", *cell(q0[k, 1:], ok), *cell(P[k], not np.isnan(P[k, 0])), tag[k]])
 
 
+def run(weights: str, video: str, out: str, start: int = 0, count: int = 10 ** 9, how: str = "auto", even: str = "speed") -> None:
+    """一個模型、一支影片：寫出 <out>.mp4 與 <out>.csv。"""
+    s = probe(video)
+    w, h = s["width"], s["height"]
+    fn, fd = map(int, s["avg_frame_rate"].split("/"))
+    q0 = detect(weights, video, w, h, start, count)
+    P, tag = finalize(q0, video, w, h, start, how, even)
+    write_csv(out + ".csv", q0, P, tag, start, fn / fd)
+    render(video, out + ".mp4", s, P, start)
+    n = lambda k: int((tag == k).sum())
+    print(f"完成 {len(q0)} 幀：模型漏 {int((q0[:, 0] < CONF).sum())}，撿回 {n(1)}、補線 {n(2)}、搬位置 {n(3)}，仍沒有 {int(np.isnan(P[:, 0]).sum())}")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("weights")
     ap.add_argument("video")
     ap.add_argument("out")
-    ap.add_argument("--start", type=int, default=0)
-    ap.add_argument("--count", type=int, default=10 ** 9)
+    options(ap)
     a = ap.parse_args()
-    weights = a.weights if a.weights.endswith(".pt") else f"{os.environ['DB_DATA']}/weights/{a.weights}.pt"
-    s = probe(a.video)
-    w, h = s["width"], s["height"]
-    fn, fd = map(int, s["avg_frame_rate"].split("/"))
-    q0 = detect(weights, a.video, w, h, a.start, a.count)
-    P, tag = finalize(q0, a.video, w, h, a.start)
-    write_csv(a.out + ".csv", q0, P, tag, a.start, fn / fd)
-    render(a.video, a.out + ".mp4", s, P, a.start)
-    n = lambda k: int((tag == k).sum())
-    print(f"完成 {len(q0)} 幀：模型漏 {int((q0[:, 0] < CONF).sum())}，撿回 {n(1)}、補線 {n(2)}、搬位置 {n(3)}，仍沒有 {int(np.isnan(P[:, 0]).sum())}")
+    run(models.weights(os.environ["DB_DATA"], a.weights), a.video, a.out, a.start, a.count, a.fill, a.smooth)

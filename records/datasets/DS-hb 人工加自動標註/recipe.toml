@@ -1,0 +1,6 @@
+# 這份資料集由哪些圖組成，寫法見 utils/dataset.py。改完跑 python tools/data.py recipe
+parts = [
+  {from = "DS-v13", repeat = 3},  # 人工標註
+  {pack = "auto"},                 # 自動標註
+  {pack = "still"},                # 合成靜止
+]

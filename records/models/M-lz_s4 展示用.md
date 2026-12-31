@@ -4,7 +4,7 @@ status: 參考
 dataset: DS-gz2
 parent: M-hb_s3
 change: 訓練圖加入考題影片、L 系列與壓短的圖
-weights: weights/lz_s4.pt
+weights: weights/E-23_demo_s4.pt
 evidence: E-23, E-27
 ---
 ## 結論

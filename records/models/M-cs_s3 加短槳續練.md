@@ -4,7 +4,7 @@ status: 參考
 dataset: DS-hb, DS-short
 parent: M-hb_s3
 change: 用 DS-short 續練 9 輪
-weights: weights/cs_s3.pt
+weights: weights/E-29_finetune_short_s3.pt
 evidence: D-14, E-29
 ---
 ## 結論

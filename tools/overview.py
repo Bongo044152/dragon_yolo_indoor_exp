@@ -1,25 +1,29 @@
-"""產生 records/總覽.md。用法：python tools/overview.py
+"""產生 records/overview.md。用法：python tools/overview.py
 
 內容只來自 records/，同樣的紀錄一定產生同樣的檔案，所以 commit 時能檢查它有沒有更新。"""
-import records as R
+from collections.abc import Iterable, Sequence
 
-OUT = "records/總覽.md"
+import record as R
+from project import ROOT, utf8
+
+OUT = "records/overview.md"
 
 
-def build(recs):
-    def link(i, title=False):
+def build(recs: dict[str, R.Record]) -> str:
+    def link(i: str, title: bool = False) -> str:
         r = recs.get(i)
         if not r:
             return i
-        url = f"{r.path.parent.name}/{r.path.name}".replace("%", "%25").replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+        url = r.path.relative_to(ROOT / "records").as_posix().replace("%", "%25").replace(" ", "%20").replace("(", "%28").replace(")", "%29")
         return f"[{i}{' ' + r.title if title else ''}]({url})"
 
-    def table(head, rows):
+    def table(head: Sequence[str], rows: Iterable[Sequence[str]]) -> list[str]:
         clean = lambda c: " ".join(str(c).split()).replace("|", "\\|")
         return ["| " + " | ".join(head) + " |", "|" + "---|" * len(head), *("| " + " | ".join(map(clean, r)) + " |" for r in rows), ""]
 
-    def depth(r):
-        n, seen = 0, set()
+    def depth(r: R.Record) -> int:
+        n = 0
+        seen: set[str] = set()
         while (p := next(iter(R.REF.findall(r.parent)), None)) in recs and p not in seen:
             seen.add(p)
             r, n = recs[p], n + 1
@@ -44,7 +48,7 @@ def build(recs):
 
 
 if __name__ == "__main__":
-    R.utf8()
-    text = build(R.load())
-    (R.ROOT / OUT).write_text(text, encoding="utf-8", newline="\n")
+    utf8()
+    text = build(R.load_records())
+    (ROOT / OUT).write_text(text, encoding="utf-8", newline="\n")
     print(f"已更新 {OUT}")

@@ -3,11 +3,11 @@ import shutil
 import subprocess
 import time
 
-from records import DATA, utf8
+from project import DATA, utf8
 from run import RUNS, listing, span, tail
 
 
-def gpu_state():
+def gpu_state() -> list[str]:
     try:
         q = "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu"
         o = subprocess.run(["nvidia-smi", q, "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10).stdout
@@ -16,7 +16,7 @@ def gpu_state():
     return ["{}：使用率 {}%，顯存 {:.1f}/{:.1f} GB，{}°C".format(a, u, int(m) / 1024, int(t) / 1024, c) for a, u, m, t, c in (x.split(", ") for x in o.strip().splitlines())]
 
 
-def status():
+def status() -> None:
     xs = listing()
     now = time.time()
     live = [x for x in xs if x["state"] == "執行中"]

@@ -1,0 +1,80 @@
+# 2026-12-31 依當時的腳本改寫成新格式；紀錄裡的成績是舊腳本跑的，不是這個檔案。
+seeds = [2, 3]
+default_transforms = "standard"
+
+# ---- 從 E-23_auto 續練 9 輪
+
+[groups.finetune]            # 對照組，不加新圖
+base    = "E-23_auto_s{seed}"
+data    = "DS-hb"
+epochs  = 9
+
+[groups.finetune_short]      # 加全部短槳圖
+base    = "E-23_auto_s{seed}"
+data    = "with_short"
+epochs  = 9
+control = "finetune"
+
+[groups.finetune_moving]     # 只加在動的
+base    = "E-23_auto_s{seed}"
+data    = "with_moving"
+epochs  = 9
+control = "finetune"
+
+[groups.finetune_still]      # 只加做成靜止的，只跑過 seed 2
+base    = "E-23_auto_s{seed}"
+data    = "with_still"
+epochs  = 9
+control = "finetune"
+seeds   = [2]
+
+# ---- 從頭練
+
+[groups.scratch]             # 對照組，44 輪
+use     = "E-23_auto"
+data    = "DS-hb"
+steps   = 45000
+
+[groups.scratch_moving]      # 加在動的，42 輪
+data    = "with_moving"
+steps   = 45000
+control = "scratch"
+
+[groups.scratch_moving_more] # 練完再續練 9 輪
+base    = "E-29_scratch_moving_s{seed}"
+data    = "with_moving"
+epochs  = 9
+control = "scratch_moving"
+
+# ---- 實驗專用的資料組合，寫法見 utils/dataset.py
+
+[datasets]
+with_short  = [{from = "DS-hb"}, {from = "DS-short"}]
+with_moving = [{from = "DS-hb"}, {from = "DS-short", kinds = "mr"}]
+with_still  = [{from = "DS-hb"}, {from = "DS-short", kinds = "sk"}]
+
+# ---- 看成績時的過濾：python tools/run.py val E-29
+
+[views.finetune]
+baseline = "E-29_finetune"
+models   = ["E-29_finetune_short", "E-29_finetune_moving", "E-29_finetune_still_s2"]
+groups   = ["all", "L005 回槳", "L005 片頭", "T001", "H01", "教室"]
+metrics  = ["失敗", "漏抓", "誤差>10%", "超出容忍", "角度>3°", "中位誤差%", "p95 誤差%"]
+
+[views.scratch]
+baseline = "E-23_auto"
+models   = ["E-29_scratch_moving", "E-29_scratch_moving_more"]
+groups   = ["all", "L005 回槳", "L005 片頭", "T001", "H01", "教室"]
+metrics  = ["失敗", "漏抓", "誤差>10%", "超出容忍", "角度>3°", "中位誤差%", "p95 誤差%"]
+
+# ---- 每張圖由上往下做一遍，沒寫的就不做
+
+[transforms]
+standard = [
+  {name = "mosaic",      p = 1.0, close_last = 4},
+  {name = "shift_scale", shift = 0.1, scale = 0.5},
+  {name = "motion_blur", p = 0.3, size = [7, 21]},
+  {name = "brightness",  gain = 0.4},
+  {name = "flip",        p = 0.5},
+  {name = "swap_frames", p = 0.5},
+]

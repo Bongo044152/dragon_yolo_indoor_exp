@@ -1,1 +1,6 @@
 * text=auto eol=lf
+# 實驗的原始檔不轉換換行
+records/experiments/*/code/** -text
+records/experiments/*/data/** -text
+records/experiments/*/log/** -text
+records/datasets/*/code/** -text

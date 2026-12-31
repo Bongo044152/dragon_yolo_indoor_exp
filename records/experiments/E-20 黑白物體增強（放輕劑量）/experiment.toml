@@ -1,0 +1,61 @@
+# 2026-12-31 依當時的 cont.py、aug_bw.py 改寫成新格式；紀錄裡的成績是舊腳本跑的，不是這個檔案。
+seeds = [2, 3]
+data  = "DS-hb"
+default_transforms = "standard"
+
+# ---- 四組，兩兩比較。兩個對照組是別的實驗練好的，直接拿來用（use）
+
+[groups.finetune]            # 續練，對照組
+use     = "E-29_finetune"
+base    = "E-23_auto_s{seed}"
+epochs  = 9
+
+[groups.finetune_bw]         # 續練加黑白物體
+base    = "E-23_auto_s{seed}"
+epochs  = 9
+control = "finetune"
+transforms = "black_white"
+
+[groups.scratch]             # 從頭練，對照組
+use     = "E-23_auto"
+steps   = 45000              # 44 輪
+
+[groups.scratch_bw]          # 從頭練加黑白物體
+steps   = 45000
+control = "scratch"
+transforms = "black_white"
+
+# ---- 看成績時的過濾：python tools/run.py val E-20
+
+[views.finetune]
+baseline = "E-29_finetune"
+models   = ["E-20_finetune_bw"]
+groups   = ["all", "L005 回槳", "L005 片頭", "T001", "H01", "教室"]
+metrics  = ["失敗", "漏抓", "誤差>10%", "超出容忍", "角度>3°", "中位誤差%", "p95 誤差%"]
+
+[views.scratch]
+baseline = "E-23_auto"
+models   = ["E-20_scratch_bw"]
+groups   = ["all", "L005 回槳", "L005 片頭", "T001", "H01", "教室"]
+metrics  = ["失敗", "漏抓", "誤差>10%", "超出容忍", "角度>3°", "中位誤差%", "p95 誤差%"]
+
+# ---- 每張圖由上往下做一遍，沒寫的就不做
+
+[transforms]
+standard = [
+  {name = "mosaic",      p = 1.0, close_last = 4},
+  {name = "shift_scale", shift = 0.1, scale = 0.5},
+  {name = "motion_blur", p = 0.3, size = [7, 21]},
+  {name = "brightness",  gain = 0.4},
+  {name = "flip",        p = 0.5},
+  {name = "swap_frames", p = 0.5},
+]
+black_white = [
+  {name = "mosaic",      p = 1.0, close_last = 4},
+  {name = "shift_scale", shift = 0.1, scale = 0.5},
+  {name = "code/black_white.py", chance = 0.25, light = 0.35},
+  {name = "motion_blur", p = 0.3, size = [7, 21]},
+  {name = "brightness",  gain = 0.4},
+  {name = "flip",        p = 0.5},
+  {name = "swap_frames", p = 0.5},
+]

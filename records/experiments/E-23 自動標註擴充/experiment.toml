@@ -1,0 +1,36 @@
+# 2026-12-31 依當時的腳本改寫成新格式；紀錄裡的成績是舊腳本跑的，不是這個檔案。
+seeds = [2, 3]
+steps = 45000                # 更新次數相同，張數多的組輪數就少
+default_transforms = "standard"
+
+[groups.manual]              # 對照組，只多練人工標註，120 輪
+data    = "manual"
+
+[groups.auto]                # 加自動標註與合成靜止，44 輪
+data    = "DS-hb"
+control = "manual"
+
+# ---- 實驗專用的資料組合，寫法見 utils/dataset.py
+
+[datasets]
+manual = [{from = "DS-v13", repeat = 3}]        # 5,982 張
+
+# ---- 看成績時的過濾：python tools/run.py val E-23
+
+[views.auto]
+baseline = "v1.2"
+models   = ["E-23_auto"]
+groups   = ["all", "L005 回槳", "L005 片頭", "T001", "H01", "教室"]
+metrics  = ["失敗", "漏抓", "誤差>10%", "超出容忍", "角度>3°", "中位誤差%", "p95 誤差%"]
+
+# ---- 每張圖由上往下做一遍，沒寫的就不做
+
+[transforms]
+standard = [
+  {name = "mosaic",      p = 1.0, close_last = 0.1},
+  {name = "shift_scale", shift = 0.1, scale = 0.5},
+  {name = "motion_blur", p = 0.3, size = [7, 21]},
+  {name = "brightness",  gain = 0.4},
+  {name = "flip",        p = 0.5},
+  {name = "swap_frames", p = 0.5},
+]

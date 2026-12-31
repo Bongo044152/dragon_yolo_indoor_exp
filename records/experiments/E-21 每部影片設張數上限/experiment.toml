@@ -1,0 +1,46 @@
+# 2026-12-31 依當時的腳本改寫成新格式；紀錄裡的成績是舊腳本跑的，不是這個檔案。
+seeds = [2, 3]
+default_transforms = "standard"
+
+[groups.all]                 # 對照組，1,994 張全用
+use     = "E-10_v13"
+data    = "DS-v13"
+epochs  = 100
+
+[groups.cap100_long]         # 每部最多 100 張，更新次數和對照組相同
+data    = "cap100"
+epochs  = 160
+control = "all"
+
+[groups.cap50_long]          # 每部最多 50 張，更新次數和對照組相同
+data    = "cap50"
+epochs  = 272
+control = "all"
+
+[groups.cap100]              # 第一輪：輪數相同，更新次數比較少，比不出原因
+data    = "cap100"
+epochs  = 100
+control = "all"
+
+[groups.cap50]
+data    = "cap50"
+epochs  = 100
+control = "all"
+
+# ---- 實驗專用的資料組合，寫法見 utils/dataset.py
+
+[datasets]
+cap100 = [{from = "DS-v13", per_video = 100}]   # 1,238 張
+cap50  = [{from = "DS-v13", per_video = 50}]    # 733 張
+
+# ---- 每張圖由上往下做一遍，沒寫的就不做
+
+[transforms]
+standard = [
+  {name = "mosaic",      p = 1.0, close_last = 10},
+  {name = "shift_scale", shift = 0.1, scale = 0.5},
+  {name = "motion_blur", p = 0.3, size = [7, 21]},
+  {name = "brightness",  gain = 0.4},
+  {name = "flip",        p = 0.5},
+  {name = "swap_frames", p = 0.5},
+]

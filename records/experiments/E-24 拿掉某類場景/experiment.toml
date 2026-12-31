@@ -1,0 +1,35 @@
+# 2026-12-31 依當時的腳本改寫成新格式；紀錄裡的成績是舊腳本跑的，不是這個檔案。
+seeds = [2, 3]
+steps = 45000                # 更新次數相同，張數少的組輪數就多
+default_transforms = "standard"
+
+[groups.all]                 # 對照組
+use     = "E-23_auto"
+data    = "DS-hb"
+
+[groups.no_web]              # 拿掉網路影片
+data    = "no_web"
+control = "all"
+
+[groups.no_grass]            # 拿掉窗草地，只跑過 seed 2
+data    = "no_grass"
+control = "all"
+seeds   = [2]
+
+# ---- 實驗專用的資料組合，寫法見 utils/dataset.py
+
+[datasets]
+no_web   = [{from = "DS-hb", skip_scenes = ["網路影片"]}]
+no_grass = [{from = "DS-hb", skip_scenes = ["窗草地"]}]
+
+# ---- 每張圖由上往下做一遍，沒寫的就不做
+
+[transforms]
+standard = [
+  {name = "mosaic",      p = 1.0, close_last = 0.1},
+  {name = "shift_scale", shift = 0.1, scale = 0.5},
+  {name = "motion_blur", p = 0.3, size = [7, 21]},
+  {name = "brightness",  gain = 0.4},
+  {name = "flip",        p = 0.5},
+  {name = "swap_frames", p = 0.5},
+]

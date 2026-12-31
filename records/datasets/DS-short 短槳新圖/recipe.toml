@@ -1,0 +1,5 @@
+# 這份資料集由哪些圖組成，寫法見 utils/dataset.py。改完跑 python tools/data.py recipe
+parts = [
+  {pack = "short", kinds = "r", repeat = 3},  # 人工標註，在動
+  {pack = "short", kinds = "msk"},            # m 自動在動、s 自動做成靜止、k 人工做成靜止
+]

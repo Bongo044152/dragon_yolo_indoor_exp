@@ -5,10 +5,10 @@ import os
 import subprocess
 import sys
 
-from records import ROOT
+from project import ROOT
 
 env = {**os.environ, "PYTHONUTF8": "1"}
 f = ROOT / ".env"
 if f.exists():
     env.update(x.strip().split("=", 1) for x in f.read_text(encoding="utf-8-sig").splitlines() if "=" in x and not x.lstrip().startswith("#"))
-sys.exit(subprocess.call([sys.executable, str(ROOT / "tools" / "dragon"), *sys.argv[1:]], env=env))
+sys.exit(subprocess.run([sys.executable, str(ROOT / "tools" / "dragon"), *sys.argv[1:]], env=env).returncode)

@@ -1,0 +1,29 @@
+# 2026-12-31 依當時的腳本改寫成新格式；紀錄裡的成績是舊腳本跑的，不是這個檔案。
+seeds  = [2, 3]
+epochs = 100
+default_transforms = "standard"
+
+[groups.v9]                  # 對照組，只有室內划船機
+use     = "E-05_swap"
+data    = "DS-v9"
+
+[groups.v12]                 # 加網路影片 1、2、5
+data    = "DS-v12"
+control = "v9"
+
+[groups.v13]                 # 再加網路影片 3～7；seed 2 的第 86 輪就是 v1.2
+data    = "DS-v13"
+control = "v12"
+seeds   = [2, 3, 4]
+
+# ---- 每張圖由上往下做一遍，沒寫的就不做
+
+[transforms]
+standard = [
+  {name = "mosaic",      p = 1.0, close_last = 10},
+  {name = "shift_scale", shift = 0.1, scale = 0.5},
+  {name = "motion_blur", p = 0.3, size = [7, 21]},
+  {name = "brightness",  gain = 0.4},
+  {name = "flip",        p = 0.5},
+  {name = "swap_frames", p = 0.5},
+]

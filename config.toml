@@ -1,3 +1,4 @@
 # 換電腦只需要改這裡
 data = "../dragon_boat_data"                                         # 資料區，相對於本檔案
 python = "python"  # 有 torch、ultralytics 的環境
+hf_repo = "dragonboat-dataset"                           # 圖包放這裡（私有），見 tools/data.py
